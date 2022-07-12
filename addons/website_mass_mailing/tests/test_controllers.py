@@ -1,10 +1,7 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
-from unittest.mock import patch
 
-import odoo
 import odoo.tests
 
 
@@ -30,7 +27,6 @@ class TestSnippets(odoo.tests.HttpCase):
         self.assertTrue(new_contact, 'New contact should be created')
         self.assertFalse(new_contact.list_ids, 'Contact should not be in any list')
 
-        print(new_contact.message_ids.read(['body']))
         self.assertEqual(len(new_contact.message_ids), 2, 'Should be a creation message and a message saying the contact was created for a non-existing list')
         self.assertIn('This contact subscribed to a removed or merged mailing list', new_contact.message_ids[0].body)
 
