@@ -6,6 +6,7 @@ from werkzeug.exceptions import NotFound
 
 from odoo import http
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools.misc import verify_limited_field_access_token
 from odoo.addons.mail.tools.discuss import add_guest_to_context, Store
@@ -58,8 +59,14 @@ class ThreadController(http.Controller):
     # main routes
     # ------------------------------------------------------------
 
-    @http.route("/mail/thread/messages", methods=["POST"], type="jsonrpc", auth="user")
-    def mail_thread_messages(self, thread_model, thread_id, fetch_params=None):
+    @http.route("/mail/thread/messages", methods=["POST"], type="jsonrpc", auth="public")
+    def mail_thread_messages(self, thread_model, thread_id, fetch_params=None, **kwargs):
+        # thread = self._get_thread_with_access(thread_model, thread_id, **kwargs)
+        # if not thread:
+        #     raise NotFound()
+        # domain = self._get_fetch_domain(thread, **kwargs)
+        # thread = self._prepare_fetch_context(thread, **kwargs)
+        # res = thread.env["mail.message"]._message_fetch(domain, **(fetch_params or {}))
         thread = self._get_thread_with_access(thread_model, thread_id, mode="read")
         res = request.env["mail.message"]._message_fetch(domain=None, thread=thread, **(fetch_params or {}))
         messages = res.pop("messages")
@@ -67,6 +74,30 @@ class ThreadController(http.Controller):
             messages.set_message_done()
         store = Store().add(messages, "_store_message_fields")
         return {**res, "data": store.get_result(), "messages": messages.ids}
+
+    def _get_fetch_domain(self, thread, **kwargs):
+        """Defines the fetch domain and restricts the fetched messages by user type. As a security
+        matter, non-internal users can only read the messages with non-internal subtypes. This early
+        check ensures that they won't pass the ACL, even if they are superusers.
+        """
+        domain = Domain(
+            [
+                ("message_type", "!=", "user_notification"),
+                ("model", "=", thread._name),
+                ("res_id", "=", thread.id),
+            ]
+        )
+        if self._should_apply_share_domain(thread, **kwargs):
+            domain &= Domain(request.env["mail.message"]._get_search_domain_share())
+        return domain
+
+    def _should_apply_share_domain(self, thread, **kwargs):
+        """Determines if the share domain should be applied based on context of fetch."""
+        return not request.env.user._is_internal() or not thread.sudo(False).has_access("read")
+
+    def _prepare_fetch_context(self, thread, **kwargs):
+        """To override to update the context before fetching thread messages."""
+        return thread
 
     @http.route("/mail/thread/recipients", methods=["POST"], type="jsonrpc", auth="user")
     def mail_thread_recipients(self, thread_model, thread_id, message_id=None):
