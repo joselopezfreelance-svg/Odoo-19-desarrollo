@@ -11,6 +11,7 @@ import { markup } from "@odoo/owl";
 
 const DEFAULT_NUMBER_OF_ELEMENTS = 4;
 const DEFAULT_NUMBER_OF_ELEMENTS_SM = 1;
+const DEFAULT_CHUNK_SIZE = 8;
 
 export class DynamicSnippet extends Interaction {
     static selector = ".s_dynamic_snippet";
@@ -22,6 +23,12 @@ export class DynamicSnippet extends Interaction {
         ".missing_option_warning": {
             "t-att-class": () => ({
                 "d-none": !!this.data.length,
+            }),
+        },
+        ".s_dynamic_snippet_load_more": {
+            "t-on-click": this.locked(this.onLoadMore, true),
+            "t-att-class": () => ({
+                "d-none": !this.hasMore,
             }),
         },
     };
@@ -39,11 +46,16 @@ export class DynamicSnippet extends Interaction {
         this.uniqueId = uniqueId("s_dynamic_snippet_");
         this.templateKey = "website.s_dynamic_snippet.grid";
         this.withSample = false;
+        this.offset = 0;
+        this.totalToFetch = 0;
+        this.hasMore = false;
+        this.fetchedData = [];
     }
 
     async willStart() {
         this.isSingleMode =
             parseInt(this.el.dataset.numberOfRecords) === 1 && !this.el.dataset.filterId;
+        this.totalToFetch = parseInt(this.el.dataset.numberOfRecords) || 0;
         await this.fetchData();
     }
 
@@ -56,6 +68,17 @@ export class DynamicSnippet extends Interaction {
         const templateAreaEl = this.el.querySelector(".dynamic_snippet_template");
         // Nested interactions are stopped implicitly.
         templateAreaEl.replaceChildren();
+    }
+
+    /**
+     * Handles the "Load More" action.
+     *
+     * Fetches the next batch of records from the server and appends them to
+     * the existing snippet content.
+     */
+    async onLoadMore() {
+        await this.fetchData();
+        this.appendContent();
     }
 
     /**
@@ -94,6 +117,8 @@ export class DynamicSnippet extends Interaction {
 
     async fetchData() {
         if (this.isConfigComplete()) {
+            const remaining = this.totalToFetch - this.fetchedData.length;
+            this.limit = Math.min(DEFAULT_CHUNK_SIZE, remaining);
             const nodeData = this.el.dataset;
             const filterFragments = await this.waitFor(
                 rpc(
@@ -102,7 +127,8 @@ export class DynamicSnippet extends Interaction {
                         {
                             filter_id: parseInt(nodeData.filterId),
                             template_key: nodeData.templateKey,
-                            limit: parseInt(nodeData.numberOfRecords),
+                            limit: this.limit,
+                            offset: this.offset,
                             search_domain: this.getSearchDomain(),
                             with_sample: this.withSample,
                         },
@@ -112,6 +138,10 @@ export class DynamicSnippet extends Interaction {
                 )
             );
             this.data = filterFragments.map(markup);
+            this.fetchedData.push(...this.data);
+            this.offset += this.limit;
+            this.hasMore =
+                this.fetchedData.length < this.totalToFetch && this.data.length === this.limit;
         } else {
             this.data = [];
         }
@@ -120,16 +150,21 @@ export class DynamicSnippet extends Interaction {
     /**
      * To be overridden
      * Prepare the content before rendering.
+     * @param {Object[]} data The data items to be rendered in the snippet.
      */
-    prepareContent() {
-        this.renderedContentNode = renderToFragment(this.templateKey, this.getQWebRenderOptions());
+    prepareContent(data) {
+        this.renderedContentNode = renderToFragment(
+            this.templateKey,
+            this.getQWebRenderOptions(data)
+        );
     }
 
     /**
      * To be overridden
      * Prepare QWeb options.
+     * @param {Object[]} data The data items to be rendered in the snippet.
      */
-    getQWebRenderOptions() {
+    getQWebRenderOptions(data) {
         const dataset = this.el.dataset;
         const numberOfRecords = parseInt(dataset.numberOfRecords);
         let numberOfElements;
@@ -142,7 +177,7 @@ export class DynamicSnippet extends Interaction {
         const chunkSize = numberOfRecords < numberOfElements ? numberOfRecords : numberOfElements;
         return {
             chunkSize: chunkSize,
-            data: this.data,
+            data: data,
             unique_id: this.uniqueId,
             extraClasses: dataset.extraClasses || "",
             columnClasses: dataset.columnClasses || "",
@@ -151,7 +186,7 @@ export class DynamicSnippet extends Interaction {
 
     render() {
         if (this.data.length > 0 || this.withSample) {
-            this.prepareContent();
+            this.prepareContent(this.fetchedData);
         } else {
             this.renderedContentNode = document.createDocumentFragment();
         }
@@ -160,6 +195,32 @@ export class DynamicSnippet extends Interaction {
         // for (const childEl of this.el.children) {
         //     this.services["public.interactions"].startInteractions(childEl);
         // }
+    }
+
+    /**
+     * Appends the newly fetched records to the existing snippet content.
+     *
+     * This method:
+     *  - Renders only the latest batch of data(`this.data`).
+     *  - Extracts the rendered item elements.
+     *  - Appends those items to the snippet’s existing container.
+     *
+     * This incremental update is used by “Load More” behavior, allowing the
+     * snippet to grow as additional data is fetched while preserving the
+     * current DOM structure.
+     */
+    appendContent() {
+        const templateAreaEl = this.el.querySelector(".dynamic_snippet_template");
+        this.services["public.interactions"].stopInteractions(templateAreaEl);
+        this.prepareContent(this.data);
+        if (this.el.dataset.columnClasses) {
+            const currentContent = templateAreaEl.firstElementChild;
+            const newContent = this.renderedContentNode.firstElementChild;
+            currentContent.append(...newContent.children);
+        } else {
+            templateAreaEl.append(this.renderedContentNode);
+        }
+        this.services["public.interactions"].startInteractions(templateAreaEl);
     }
 
     renderContent() {

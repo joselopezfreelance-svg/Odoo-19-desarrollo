@@ -30,5 +30,9 @@
                 </t>
             </div>
         </t>
+        <!-- Load More button -->
+        <div class="s_dynamic_snippet_load_more d-none text-center mt-3">
+            <button class="btn btn-primary">Load More</button>
+        </div>
     </t>
 </templates>
