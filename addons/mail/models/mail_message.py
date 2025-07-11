@@ -343,8 +343,7 @@ class MailMessage(models.Model):
             return super()._search(domain, offset, limit, order, bypass_access=True, **kwargs)
 
         # Non-employee see only messages with a subtype and not internal
-        if not self.env.user._is_internal():
-            domain = self._get_search_domain_share() & Domain(domain)
+        domain = self._get_search_domain_share() & Domain(domain)
 
         # make the search query with the default rules
         query = super()._search(domain, offset, limit, order, **kwargs)
@@ -400,7 +399,9 @@ class MailMessage(models.Model):
         return allowed._as_query(order)
 
     def _get_search_domain_share(self):
-        return Domain(['&', '&', ('is_internal', '=', False), ('subtype_id', '!=', False), ('subtype_id.internal', '=', False)])
+        if self.env.user._is_internal():
+            return Domain.TRUE
+        return Domain('is_internal', '=', False) & Domain('subtype_id.internal', '=', False)
 
     @api.model
     def _find_allowed_doc_ids(self, model_ids):
@@ -485,23 +486,12 @@ class MailMessage(models.Model):
         forbidden = self.browse()
 
         # Non employees see only messages with a subtype (aka, not internal logs)
-        if not self.env.user._is_internal():
-            rows = self.env.execute_query(SQL(
-                ''' SELECT message.id
-                    FROM "mail_message" AS message
-                    LEFT JOIN "mail_message_subtype" as subtype ON message.subtype_id = subtype.id
-                    WHERE message.id = ANY (%s)
-                        AND message.message_type = 'comment'
-                        AND (message.is_internal IS TRUE OR message.subtype_id IS NULL OR subtype.internal IS TRUE)
-                ''',
-                self.ids,
-            ))
-            if rows:
-                internal = self.browse(id_ for [id_] in rows)
-                forbidden += internal
-                self -= internal  # noqa: PLW0642
-            if not self:
-                return forbidden
+        if domain_share := self._get_search_domain_share():
+            internal = self.sudo().search(~domain_share & Domain('id', 'in', self.ids), order='id')
+            forbidden += internal
+            self -= internal  # noqa: PLW0642
+        if not self:
+            return forbidden
 
         # Read the value of messages in order to determine their accessibility.
         # The values are put in 'messages_to_check', and entries are popped
