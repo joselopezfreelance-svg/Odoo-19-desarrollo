@@ -10,6 +10,8 @@ patch(HtmlImageSelector.prototype, {
     },
 });
 
-patch(HtmlImageSelector, {
-    mediaExtraClasses: [...HtmlImageSelector.mediaExtraClasses, "social_media_img"],
-});
+const classesToRemove = ["img-thumbnail"];
+
+HtmlImageSelector.mediaExtraClasses = HtmlImageSelector.mediaExtraClasses
+    .filter((cls) => !classesToRemove.includes(cls))
+    .concat("social_media_img");
