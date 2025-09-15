@@ -489,6 +489,7 @@ class HrLeaveType(models.Model):
         if not hidden_allocations:
             domain.append(('hide_on_dashboard', '=', False))
         leave_types = self.search(domain, order='id')
+<<<<<<< 17b73d2624dee72f7db00b7e8e794ef14fd7adc4
         employee_leave_type_infos = leave_types.get_allocation_data(employee, target_date)[
             employee
         ]
@@ -501,6 +502,19 @@ class HrLeaveType(models.Model):
             if leave_type_info[1]["max_leaves"]
         ]
         return filtered_employee_leave_type_infos
+||||||| 9d514f96215bf5b88d8a044cf0aae46aba205bde
+        employee = self.env['hr.employee']._get_contextual_employee()
+        if employee:
+            return leave_types.get_allocation_data(employee, target_date)[employee]
+        return []
+=======
+        employee = self.env['hr.employee']._get_contextual_employee()
+        if employee:
+            allocation_data = leave_types.get_allocation_data(employee, target_date)[employee]
+            result = [data for data in allocation_data if data[1].get('max_leaves', False)]
+            return result
+        return []
+>>>>>>> 7015b28c5b07f0b263cf7676e03aeeb153192816
 
     def get_allocation_data(self, employees, target_date=None):
         allocation_data = defaultdict(list)
@@ -516,9 +530,17 @@ class HrLeaveType(models.Model):
         )._get_consumed_leaves(self, target_date)
 
         for employee in employees:
+<<<<<<< 17b73d2624dee72f7db00b7e8e794ef14fd7adc4
             for leave_type in self:
                 if len(allocations_leaves_consumed[employee][leave_type]) == 0:
                     continue
+||||||| 9d514f96215bf5b88d8a044cf0aae46aba205bde
+            for leave_type in leave_type_requires_allocation:
+                if len(allocations_leaves_consumed[employee][leave_type]) == 0:
+                    continue
+=======
+            for leave_type in leave_type_requires_allocation:
+>>>>>>> 7015b28c5b07f0b263cf7676e03aeeb153192816
                 lt_info = (
                     leave_type.name,
                     {
@@ -626,8 +648,21 @@ class HrLeaveType(models.Model):
                     'closest_allocation_duration': closest_allocation_duration,
                     'holds_changes': holds_changes,
                 })
+<<<<<<< 17b73d2624dee72f7db00b7e8e794ef14fd7adc4
                 # format all float fields
                 for key, value in lt_info[1].items():
+||||||| 9d514f96215bf5b88d8a044cf0aae46aba205bde
+                if not self.env.context.get('from_dashboard', False) or lt_info[1]['max_leaves']:
+                    allocation_data[employee].append(lt_info)
+        for employee in allocation_data:
+            for leave_type_data in allocation_data[employee]:
+                for key, value in leave_type_data[1].items():
+=======
+                allocation_data[employee].append(lt_info)
+        for employee in allocation_data:
+            for leave_type_data in allocation_data[employee]:
+                for key, value in leave_type_data[1].items():
+>>>>>>> 7015b28c5b07f0b263cf7676e03aeeb153192816
                     if isinstance(value, float):
                         lt_info[1][key] = round(value, 2)
                 allocation_data[employee].append(lt_info)
