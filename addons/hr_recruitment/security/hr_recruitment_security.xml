@@ -114,4 +114,8 @@
         <field name="perm_unlink" eval="False"/>
     </record>
 
+    <record model="res.groups" id="hr.group_show_job_id">
+        <field name="implied_by_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
 </odoo>
