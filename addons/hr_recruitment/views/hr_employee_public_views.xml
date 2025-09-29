@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="hr_employee_public_view_form" model="ir.ui.view">
+    <field name="name">hr.employee.public.view.form.inherit.hr_recruitmen</field>
+    <field name="model">hr.employee.public</field>
+    <field name="inherit_id" ref="hr.hr_employee_public_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='job_title']" position="before">
+        <field name="job_id" context="{'default_no_of_recruitment': 0, 'default_is_favorite': False}" placeholder="e.g. Sales Manager"/>
+      </xpath>
+    </field>
+  </record>
+
+    <record id="hr_employee_public_view_search" model="ir.ui.view">
+      <field name="name">hr.employee.public.view.search.inherit.hr_recruitment</field>
+      <field name="model">hr.employee.public</field>
+      <field name="inherit_id" ref="hr.hr_employee_public_view_search"/>
+      <field name="arch" type="xml">
+        <xpath expr="//field[@name='job_title']" position="before">
+            <field name="job_id"/>
+        </xpath>
+
+        <xpath expr="//filter[@name='group_job_title']" position="before">
+            <filter name="group_job" domain="[]" context="{'group_by': 'job_id'}"/>
+        </xpath>
+      </field>
+    </record>
+
+    <record id="hr_employee_public_view_tree" model="ir.ui.view">
+      <field name="name">hr.employee.public.view.tree.inherit.hr_recruitment</field>
+      <field name="model">hr.employee.public</field>
+      <field name="inherit_id" ref="hr.hr_employee_public_view_tree"/>
+      <field name="arch" type="xml">
+        <xpath expr="//field[@name='job_title']" position="replace">
+            <field name="job_id" options="{'no_open': True}"/>
+        </xpath>
+      </field>
+    </record>
+
+    <record id="hr_employee_public_view_hierarchy" model="ir.ui.view">
+      <field name="name">hr.employee.public.view.hierarchy.inherit.hr_recruitment</field>
+      <field name="model">hr.employee.public</field>
+      <field name="inherit_id" ref="hr.hr_employee_public_hierarchy_view"/>
+      <field name="arch" type="xml">
+        <xpath expr="//field[@name='job_title']" position="replace">
+            <field name="job_id"/>
+        </xpath>
+
+        <xpath expr="//templates//field[@name='job_title']" position="replace">
+            <field name="job_id"/>
+        </xpath>
+      </field>
+    </record>
+
+</odoo>
