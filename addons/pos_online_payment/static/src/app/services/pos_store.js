@@ -103,7 +103,7 @@ patch(PosStore.prototype, {
                 opData["modified_payment_lines"] = true;
             }
             opLine.setAmount(op.amount);
-            opLine.can_be_reversed = false;
+            opLine.canBeReversed = false;
             if (opLine.getPaymentStatus() !== "done") {
                 newDoneOnlinePayment = true;
             }

@@ -41,7 +41,6 @@ export class PaymentScreen extends Component {
         this.numberBuffer.use(this._getNumberBufferConfig);
         useRouterParamsChecker();
         useErrorHandlers();
-        this.payment_interface = null;
         this.error = false;
         this.validateOrder = useAsyncLockedMethod(this.validateOrder);
         onMounted(this.onMounted);
@@ -50,8 +49,9 @@ export class PaymentScreen extends Component {
     get configPaymentMethods() {
         return this.pos.config.payment_method_ids.slice().sort((a, b) => a.sequence - b.sequence);
     }
-    async validateOrder(isForceValidate = false) {
-        const validation = new OrderPaymentValidation(this.validationOptions);
+    async validateOrder(isForceValidate = false, orderUuid) {
+        const validationOptions = this.getValidationOptions(orderUuid);
+        const validation = new OrderPaymentValidation(validationOptions);
         await validation.validateOrder(isForceValidate);
     }
 
@@ -74,11 +74,12 @@ export class PaymentScreen extends Component {
         }
     }
 
-    get validationOptions() {
-        const opts = {
-            pos: this.pos,
-            orderUuid: this.currentOrder.uuid,
-        };
+    getValidationOptions(orderUuid) {
+        const order = orderUuid
+            ? this.pos.models["pos.order"].getBy("uuid", orderUuid)
+            : this.currentOrder;
+        const opts = { pos: this.pos, orderUuid: order.uuid };
+
         // Fast payment should be applied in the following cases:
         // 1. When there are no existing payment lines, but a payment method is configured.
         // 2. When the customer's due has been settled (i.e., a negative payment entry exists).
@@ -86,7 +87,7 @@ export class PaymentScreen extends Component {
         //    so `fastPayment` should still be triggered by passing `opts`.
         if (
             !this.paymentLines.length ||
-            (!this.currentOrder.is_refund &&
+            (!order.is_refund &&
                 this.paymentLines.length === 1 &&
                 this.pos.currency.isNegative(this.paymentLines[0].amount))
         ) {
@@ -119,11 +120,23 @@ export class PaymentScreen extends Component {
             ),
         });
     }
+
+    showPaymentMethod(paymentMethod) {
+        return (
+            !(this.pos.cashier._role === "minimal" && paymentMethod.type === "pay_later") &&
+            (!this.isRefundOrder ||
+                !paymentMethod.payment_interface ||
+                paymentMethod.payment_interface.supports_refunds ||
+                false)
+        );
+    }
+
     get uiBackText() {
         return this.pos.config.set_tip_after_payment && this.currentOrder.toBeValidate()
             ? _t("Keep Open")
             : _t("Back");
     }
+
     get _getNumberBufferConfig() {
         const config = {
             // When the buffer is updated, trigger this event.
@@ -151,7 +164,7 @@ export class PaymentScreen extends Component {
         setTimeout(() => (this.pos.addAnimation = false), 1000);
     }
     async addNewPaymentLine(paymentMethod) {
-        if (this.pos.paymentTerminalInProgress && paymentMethod.use_payment_terminal) {
+        if (!this.pos.canSendPaymentline(paymentMethod)) {
             this.dialog.add(AlertDialog, {
                 title: _t("Oh snap !"),
                 body: _t("There is already an electronic payment in progress."),
@@ -162,15 +175,13 @@ export class PaymentScreen extends Component {
         if (this.paymentLines.length === 0) {
             this.makeAnimation();
         }
-        // original function: click_paymentmethods
+
         const result = this.currentOrder.addPaymentline(paymentMethod);
         if (result.status) {
             this.numberBuffer.set(result.data.amount.toString());
             if (
                 !this.isRefundOrder &&
-                ((paymentMethod.use_payment_terminal &&
-                    paymentMethod.payment_terminal.fastPayments) ||
-                    paymentMethod.payment_method_type === "qr_code")
+                (paymentMethod.payment_interface?.fastPayments || paymentMethod.useBankQrCode)
             ) {
                 const newPaymentLine = this.paymentLines.at(-1);
                 this.sendPaymentRequest(newPaymentLine);
@@ -200,8 +211,8 @@ export class PaymentScreen extends Component {
                 amount = this.numberBuffer.getFloat();
             }
         }
-        // disable changing amount on paymentlines with running or done payments on a payment terminal
-        const payment_terminal = this.selectedPaymentLine.payment_method_id.payment_terminal;
+        // disable changing amount on paymentlines with running or done payments on a payment interface
+        const payment_interface = this.selectedPaymentLine.payment_interface;
         const hasCashPaymentMethod = this.payment_methods_from_config.some(
             (method) => method.type === "cash"
         );
@@ -215,7 +226,7 @@ export class PaymentScreen extends Component {
             this.showMaxValueError();
         }
         if (
-            payment_terminal &&
+            payment_interface &&
             !["pending", "retry"].includes(this.selectedPaymentLine.getPaymentStatus())
         ) {
             return;
@@ -316,7 +327,7 @@ export class PaymentScreen extends Component {
     }
     deletePaymentLine(uuid) {
         const line = this.paymentLines.find((line) => line.uuid === uuid);
-        if (line.payment_method_id.payment_method_type === "qr_code") {
+        if (line.payment_method_id.useBankQrCode) {
             this.currentOrder.removePaymentline(line);
             this.numberBuffer.reset();
             return;
@@ -324,17 +335,16 @@ export class PaymentScreen extends Component {
         // If a paymentline with a payment terminal linked to
         // it is removed, the terminal should get a cancel
         // request.
-        if (["waiting", "waitingCard", "timeout"].includes(line.getPaymentStatus())) {
-            line.setPaymentStatus("waitingCancel");
-            line.payment_method_id.payment_terminal
-                .sendPaymentCancel(this.currentOrder, uuid)
-                .then(() => {
-                    this.currentOrder.removePaymentline(line);
-                    this.numberBuffer.reset();
-                });
-        } else if (line.getPaymentStatus() !== "waitingCancel") {
+        const finalizeDeletion = () => {
             this.currentOrder.removePaymentline(line);
             this.numberBuffer.reset();
+        };
+        const status = line.getPaymentStatus();
+        const cancelableStatuses = ["waiting", "waitingCustomerAction", "timeout", "identified"];
+        if (cancelableStatuses.includes(status)) {
+            line.cancelPayment(this.currentOrder).then((success) => success && finalizeDeletion());
+        } else if (status !== "waitingCancel") {
+            finalizeDeletion();
         }
     }
     selectPaymentLine(uuid) {
@@ -355,16 +365,24 @@ export class PaymentScreen extends Component {
         }
     }
 
+    async autoValidateOrder(order, isForceValidate) {
+        const config = this.pos.config;
+        if (
+            order.toBeValidate() &&
+            config.auto_validate_terminal_payment &&
+            !order.isRefundInProcess()
+        ) {
+            await this.validateOrder(isForceValidate, order.uuid);
+        }
+    }
+
     async sendPaymentRequest(line) {
         // Other payment lines can not be reversed anymore
-        this.pos.paymentTerminalInProgress = true;
         this.numberBuffer.capture();
-        this.paymentLines.forEach(function (line) {
-            line.can_be_reversed = false;
-        });
+        this.paymentLines.forEach((line) => (line.canBeReversed = false));
 
         let isPaymentSuccessful = false;
-        if (line.payment_method_id.payment_method_type === "qr_code") {
+        if (line.payment_method_id.useBankQrCode) {
             const resp = await this.pos.showQR(line);
             isPaymentSuccessful = line.handlePaymentResponse(resp);
         } else {
@@ -373,58 +391,28 @@ export class PaymentScreen extends Component {
 
         // Automatically validate the order when after an electronic payment,
         // the current order is fully paid and due is zero.
-        this.pos.paymentTerminalInProgress = false;
-        const config = this.pos.config;
-        const currentOrder = line.pos_order_id;
-        if (
-            isPaymentSuccessful &&
-            currentOrder.toBeValidate() &&
-            config.auto_validate_terminal_payment &&
-            !currentOrder.isRefundInProcess()
-        ) {
-            this.validateOrder(false);
+        if (isPaymentSuccessful) {
+            await this.autoValidateOrder(line.pos_order_id, false);
         }
     }
-    async sendPaymentCancel(line) {
-        const payment_terminal = line.payment_method_id.payment_terminal;
-        line.setPaymentStatus("waitingCancel");
-        const isCancelSuccessful = await payment_terminal.sendPaymentCancel(
-            this.currentOrder,
-            line.uuid
-        );
-        if (isCancelSuccessful) {
-            line.setPaymentStatus("retry");
-            this.pos.paymentTerminalInProgress = false;
-        } else {
-            line.setPaymentStatus("waitingCard");
-        }
-    }
-    async sendPaymentReverse(line) {
-        const payment_terminal = line.payment_method_id.payment_terminal;
-        line.setPaymentStatus("reversing");
 
-        const isReversalSuccessful = await payment_terminal.sendPaymentReversal(line.uuid);
-        if (isReversalSuccessful) {
-            line.setAmount(0);
-            line.setPaymentStatus("reversed");
-        } else {
-            line.can_be_reversed = false;
-            line.setPaymentStatus("done");
-        }
+    async sendPaymentCancel(line) {
+        await line.cancelPayment(this.currentOrder);
     }
+
+    async sendPaymentReverse(line) {
+        await line.reversePayment();
+    }
+
     async sendForceDone(line) {
         line.setPaymentStatus("done");
-        this.pos.paymentTerminalInProgress = false;
-        const config = this.pos.config;
-        const currentOrder = line.pos_order_id;
-        if (
-            currentOrder.toBeValidate() &&
-            config.auto_validate_terminal_payment &&
-            !currentOrder.isRefundInProcess()
-        ) {
-            this.validateOrder(false);
-        }
+        await this.autoValidateOrder(line.pos_order_id, false);
     }
+
+    async sendForceCancel(line) {
+        await line.setPaymentStatus("retry");
+    }
+
     async clickTableGuests() {
         this.pos.setCustomerCount();
     }

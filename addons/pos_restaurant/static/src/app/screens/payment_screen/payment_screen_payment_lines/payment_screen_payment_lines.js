@@ -1,5 +1,6 @@
 import { patch } from "@web/core/utils/patch";
 import { PaymentScreenPaymentLines } from "@point_of_sale/app/screens/payment_screen/payment_lines/payment_lines";
+import { _t } from "@web/core/l10n/translation";
 
 patch(PaymentScreenPaymentLines.prototype, {
     async sendPaymentAdjust(line) {
@@ -12,11 +13,33 @@ patch(PaymentScreenPaymentLines.prototype, {
         line.set_payment_status("waiting");
 
         const isAdjustSuccessful =
-            await line.payment_method_id.payment_terminal?.send_payment_adjust(line.uuid);
+            await line.payment_method_id.payment_interface?.send_payment_adjust(line.uuid);
         if (!isAdjustSuccessful) {
             line.set_amount(prevAmount);
         }
 
         line.set_payment_status("done");
+    },
+
+    getPaymentActionState(line) {
+        const state = super.getPaymentActionState(line);
+
+        // Replace "reverse" by "adjust_amount"
+        if (state.id === "done") {
+            state.actions = state.actions.filter((action) => action.id !== "done_reverse");
+            state.actions.push({
+                id: "done_adjust_amount",
+                label: _t("Adjust Amount"),
+                title: _t("Adjust Amount"),
+                action: () => this.props.sendPaymentAdjust(line),
+                classes: "send_adjust_amount",
+                severity: "info",
+                show:
+                    line.canBeAdjusted() &&
+                    line.pos_order_id.amountPaid < line.pos_order_id.priceIncl,
+            });
+        }
+
+        return state;
     },
 });

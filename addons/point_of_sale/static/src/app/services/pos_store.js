@@ -175,7 +175,7 @@ export class PosStore extends WithLazyGetterTrap {
         }
         order.payment_ids?.forEach((payment) => {
             if (
-                payment.payment_method_id.payment_method_type === "qr_code" &&
+                payment.payment_method_id.useBankQrCode &&
                 payment.getPaymentStatus() === "waiting"
             ) {
                 payment.setPaymentStatus("retry");
@@ -462,11 +462,9 @@ export class PosStore extends WithLazyGetterTrap {
         // Add Payment Interface to Payment Method
         for (const pm of this.models["pos.payment.method"].getAll()) {
             const PaymentInterface = registry
-                .category("electronic_payment_interfaces")
-                .get(pm.use_payment_terminal, null);
-            if (PaymentInterface) {
-                pm.payment_terminal = new PaymentInterface(this, pm);
-            }
+                .category("pos_payment_providers")
+                .get(pm.payment_provider, null);
+            pm.payment_interface = PaymentInterface ? new PaymentInterface(this, pm) : false;
         }
 
         // Create preparation/kitchen printers
@@ -1780,7 +1778,7 @@ export class PosStore extends WithLazyGetterTrap {
         for (const order of this.models["pos.order"].getAll()) {
             const paymentLine = order.payment_ids.find(
                 (paymentLine) =>
-                    paymentLine.payment_method_id.use_payment_terminal === terminalName &&
+                    paymentLine.payment_provider === terminalName &&
                     !paymentLine.isDone() &&
                     paymentLine.getPaymentStatus() !== "retry"
             );
@@ -1788,6 +1786,9 @@ export class PosStore extends WithLazyGetterTrap {
                 return paymentLine;
             }
         }
+    }
+    canSendPaymentline(paymentMethod) {
+        return this.getOpenOrders().every((o) => o.canSendPaymentline(paymentMethod));
     }
 
     get linesToRefund() {
@@ -2624,16 +2625,29 @@ export class PosStore extends WithLazyGetterTrap {
         };
         return await ask(
             this.env.services.dialog,
-            {
-                ...payment.qrPaymentData,
-                line: payment,
-            },
+            { ...payment.qrPaymentData, line: payment },
             {},
             QRPopup
         ).then((result) => {
             payment.qrPaymentData = null;
             return result;
         });
+    }
+
+    displayQrCode({ qrCode, paymentLine }) {
+        this.qrCodeCloser = this.dialog.add(QRPopup, {
+            qrCode,
+            amount: this.env.utils.formatCurrency(paymentLine.amount),
+            close: () => {},
+            cancelLabel: _t("Close"),
+        });
+    }
+
+    closeQrCode() {
+        if (this.qrCodeCloser) {
+            this.qrCodeCloser();
+            this.qrCodeCloser = null;
+        }
     }
 
     redirectToBackend() {

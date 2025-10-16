@@ -28,10 +28,12 @@ export class CustomerDisplay extends Component {
 
         useEffect(
             (qrPaymentData) => {
-                if (qrPaymentData) {
-                    singleDialog.open(QRPopup, qrPaymentData);
-                } else {
+                if (!qrPaymentData || qrPaymentData.changed) {
                     singleDialog.close();
+                }
+                if (qrPaymentData) {
+                    qrPaymentData.changed = false;
+                    singleDialog.open(QRPopup, (({ changed, ...props }) => props)(qrPaymentData)); // Omit 'changed' property
                 }
             },
             () => [this.order.qrPaymentData]

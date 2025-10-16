@@ -3,18 +3,21 @@ import { patch } from "@web/core/utils/patch";
 import { serializeDateTime } from "@web/core/l10n/dates";
 
 patch(PaymentScreen.prototype, {
-    async validateOrder(isForceValidate) {
+    async validateOrder(isForceValidate, orderUuid) {
         // Order will be now synced on validate order if online payment is configured.
-        const opts = this.validationOptions;
+        const order = orderUuid
+            ? this.pos.models["pos.order"].getBy("uuid", orderUuid)
+            : this.currentOrder;
+        const opts = this.getValidationOptions(orderUuid);
         if (
-            !this.currentOrder.isSynced &&
+            !order.isSynced &&
             (opts.fastPaymentMethod?.is_online_payment ||
                 this.paymentLines.find((p) => p.payment_method_id.is_online_payment))
         ) {
-            this.currentOrder.date_order = serializeDateTime(luxon.DateTime.now());
-            this.pos.addPendingOrder([this.currentOrder.id]);
+            order.date_order = serializeDateTime(luxon.DateTime.now());
+            this.pos.addPendingOrder([order.id]);
             await this.pos.syncAllOrders();
         }
-        await super.validateOrder(isForceValidate);
+        await super.validateOrder(...arguments);
     },
 });

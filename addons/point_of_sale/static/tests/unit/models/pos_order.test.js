@@ -25,6 +25,49 @@ test("uiState", async () => {
     });
 });
 
+test("canSendPaymentline", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+
+    const createPaymentLine = () =>
+        store.models["pos.payment"].create({
+            amount: 10,
+            payment_status: "done",
+            payment_method_id: card.id,
+            pos_order_id: order.id,
+        });
+    const paymentline = createPaymentLine();
+
+    // Not electronic payment method
+    const result = order.canSendPaymentline(card);
+    expect(result).toBe(true);
+
+    // Terminal not done state
+    card.payment_method_type = "terminal";
+    card.payment_provider = "test_provider";
+    paymentline.payment_status = "pending";
+    const result2 = order.canSendPaymentline(card);
+    expect(result2).toBe(false);
+
+    // Terminal done state
+    paymentline.payment_status = "done";
+    const result3 = order.canSendPaymentline(card);
+    expect(result3).toBe(true);
+
+    // Bank QR not done state
+    card.payment_method_type = "bank_qr_code";
+    card.payment_provider = false;
+    paymentline.payment_status = "waiting";
+    const result4 = order.canSendPaymentline(card);
+    expect(result4).toBe(false);
+
+    // Bank QR done state
+    paymentline.payment_status = "reversed";
+    const result5 = order.canSendPaymentline(card);
+    expect(result5).toBe(true);
+});
+
 test("totalQuantity", async () => {
     const store = await setupPosEnv();
     const order = await getFilledOrder(store);

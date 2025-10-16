@@ -159,7 +159,7 @@ export class PaymentStripe extends PaymentInterface {
             line.setPaymentStatus("retry");
             return false;
         }
-        line.setPaymentStatus("waitingCard");
+        line.setPaymentStatus("waitingCustomerAction");
         const collectPaymentMethod = await this.terminal.collectPaymentMethod(clientSecret);
         if (collectPaymentMethod.error) {
             this._showError(collectPaymentMethod.error.message, collectPaymentMethod.error.code);
@@ -195,7 +195,7 @@ export class PaymentStripe extends PaymentInterface {
 
     async collectRefund(amount) {
         const line = this.pos.getOrder().getSelectedPaymentline();
-        line.setPaymentStatus("waitingCard");
+        line.setPaymentStatus("waitingCustomerAction");
 
         const paymentId = line.uiState.stripePaymentIdToRefund;
         const refundResult = await this.pos.data.silentCall("pos.payment.method", "stripe_refund", [
@@ -268,7 +268,7 @@ export class PaymentStripe extends PaymentInterface {
         var line = order.getPaymentlineByUuid(uuid);
         return (
             this.pos.config.set_tip_after_payment &&
-            line.payment_method_id.use_payment_terminal === "stripe" &&
+            line.payment_provider === "stripe" &&
             line.card_type !== "interac" &&
             (!line.card_type || !line.card_type.includes("eftpos"))
         );
@@ -387,4 +387,4 @@ export class PaymentStripe extends PaymentInterface {
     }
 }
 
-registry.category("electronic_payment_interfaces").add("stripe", PaymentStripe);
+registry.category("pos_payment_providers").add("stripe", PaymentStripe);

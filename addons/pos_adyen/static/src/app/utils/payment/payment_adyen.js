@@ -15,7 +15,7 @@ export class PaymentAdyen extends PaymentInterface {
             const pendingLine = this.pos.getPendingPaymentLine("adyen");
 
             if (pendingLine) {
-                pendingLine.payment_method_id.payment_terminal.handleAdyenStatusResponse();
+                pendingLine.payment_method_id.payment_interface.handleAdyenStatusResponse();
             }
         });
     }
@@ -281,7 +281,7 @@ export class PaymentAdyen extends PaymentInterface {
             }
             return false;
         } else {
-            line.setPaymentStatus("waitingCard");
+            line.setPaymentStatus("waitingCustomerAction");
             return this.waitForPaymentConfirmation();
         }
     }
@@ -312,7 +312,7 @@ export class PaymentAdyen extends PaymentInterface {
                 const isPaymentStillValid = () =>
                     this.paymentLineResolvers[paymentLine.uuid] &&
                     this.pendingAdyenline()?.terminalServiceId === serviceId &&
-                    paymentLine.payment_status === "waitingCard";
+                    paymentLine.payment_status === "waitingCustomerAction";
 
                 if (!isPaymentStillValid()) {
                     clearInterval(intervalId);
@@ -423,4 +423,4 @@ export class PaymentAdyen extends PaymentInterface {
     }
 }
 
-registry.category("electronic_payment_interfaces").add("adyen", PaymentAdyen);
+registry.category("pos_payment_providers").add("adyen", PaymentAdyen);

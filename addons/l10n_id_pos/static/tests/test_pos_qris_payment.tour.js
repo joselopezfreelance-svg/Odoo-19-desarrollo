@@ -66,11 +66,8 @@ registry.category("web_tour.tours").add("PayementScreenQRISFetchQR", {
                 trigger: ".modal .btn:contains(ok)",
                 run: "click",
             },
-            {
-                content: "Display QR Code Payment dialog",
-                trigger: ".button.send_payment_request.highlight",
-                run: "click",
-            },
+            PaymentScreen.clickRetryButton(),
+            isQRDisplayedinDialog(),
         ].flat(),
 });
 
@@ -93,10 +90,7 @@ registry.category("web_tour.tours").add("PayementScreenQRISChangeAmount", {
                 trigger: ".modal .btn:contains(ok)",
                 run: "click",
             },
-            {
-                content: "Display QR Code Payment dialog",
-                trigger: ".button.send_payment_request.highlight",
-                run: "click",
-            },
+            PaymentScreen.clickRetryButton(),
+            isQRDisplayedinDialog(),
         ].flat(),
 });

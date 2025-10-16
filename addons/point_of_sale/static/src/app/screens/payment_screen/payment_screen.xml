@@ -12,6 +12,7 @@
                     paymentLines="paymentLines"
                     deleteLine.bind="deletePaymentLine"
                     sendForceDone.bind="sendForceDone"
+                    sendForceCancel.bind="sendForceCancel"
                     sendPaymentReverse.bind="sendPaymentReverse"
                     sendPaymentCancel.bind="sendPaymentCancel"
                     sendPaymentRequest.bind="sendPaymentRequest"
@@ -50,6 +51,7 @@
                                 paymentLines="paymentLines"
                                 deleteLine.bind="deletePaymentLine"
                                 sendForceDone.bind="sendForceDone"
+                                sendForceCancel.bind="sendForceCancel"
                                 sendPaymentReverse.bind="sendPaymentReverse"
                                 sendPaymentCancel.bind="sendPaymentCancel"
                                 sendPaymentRequest.bind="sendPaymentRequest"
@@ -136,7 +138,7 @@
                         <t t-if="pos.config.canInvoice">Invoice</t>
                         <t t-else="">Not available</t>
                     </span>
-                    <i class="fa me-2" t-attf-class="{{ currentOrder.isToInvoice() ? 'fa-check-square text-action' : 'fa-square-o' }}" /> 
+                    <i class="fa me-2" t-attf-class="{{ currentOrder.isToInvoice() ? 'fa-check-square text-action' : 'fa-square-o' }}" />
                 </button>
             </div>
             <div t-if="(pos.config.iface_tipproduct and pos.config.tip_product_id) or pos.config.iface_cashdrawer or pos.config.ship_later" class="d-flex flex-column gap-1 w-100">
@@ -149,7 +151,7 @@
                 </button>
                 <button t-if="pos.config.iface_cashdrawer" class="button col js_cashdrawer btn btn-light py-3 text-start rounded-0 border-top border-start border-end"
                     t-on-click="pos.openCashbox">
-                    <i class="fa fa-archive me-2" />Open Cashbox 
+                    <i class="fa fa-archive me-2" />Open Cashbox
                 </button>
                 <button t-if="pos.config.ship_later" class="button btn btn-secondary btn-lg d-flex justify-content-between align-items-baseline w-100 lh-lg" t-att-class="{ 'highlight active text-action': currentOrder.shipping_date }"
                     t-on-click="toggleShippingDatePicker">
@@ -167,8 +169,8 @@
         <!-- Add scrollbar if more than 4 payment methods are configured -->
             <div class="paymentmethods gap-1 gap-lg-2" t-att-class="{ 'd-grid p-1 gap-1 overflow-y-auto rounded-3 bg-200': ui.isSmall, 'd-flex flex-column gap-lg-2': !ui.isSmall }" t-att-style="ui.isSmall ? 'max-height: 120px;' : ''">
                 <t t-foreach="payment_methods_from_config" t-as="paymentMethod" t-key="paymentMethod.id">
-                    <div t-if="!(this.pos.cashier._role === 'minimal' and paymentMethod.type === 'pay_later')" class="button paymentmethod btn btn-secondary btn-lg lh-lg flex-fill"
-                        t-att-class="{'opacity-50': this.pos.paymentTerminalInProgress and paymentMethod.use_payment_terminal, 'd-flex justify-content-between align-items-center': true}"
+                    <div t-if="showPaymentMethod(paymentMethod)" class="button paymentmethod btn btn-secondary btn-lg lh-lg flex-fill"
+                        t-att-class="{'opacity-50': this.pos.canSendPaymentline(paymentMethod), 'd-flex justify-content-between align-items-center': true}"
                         t-on-click="() => this.addNewPaymentLine(paymentMethod)">
                         <div class="payment-method-display d-flex align-items-center gap-2 text-wrap text-start lh-sm">
                             <img class="payment-method-icon" t-att-src="paymentMethodImage(paymentMethod.id)" />

@@ -68,7 +68,7 @@ export class PaymentRazorpay extends PaymentInterface {
             this._removePaymentHandler();
             return Promise.resolve(false);
         }
-        line.setPaymentStatus("waitingCard");
+        line.setPaymentStatus("waitingCustomerAction");
         line.razorpay_p2p_request_id = response.p2pRequestId;
         return this._waitForPaymentConfirmation();
     }
@@ -141,7 +141,7 @@ export class PaymentRazorpay extends PaymentInterface {
         line.payment_ref_no =
             referencePrefix + "/" + orderId + "/" + crypto.randomUUID().replaceAll("-", "");
         if (order.isRefund) {
-            line.setPaymentStatus("waitingCard");
+            line.setPaymentStatus("waitingCustomerAction");
             const data = {
                 amount: Math.abs(line.amount),
                 externalRefNumber: line.payment_ref_no,
@@ -306,4 +306,4 @@ export class PaymentRazorpay extends PaymentInterface {
     }
 }
 
-registry.category("electronic_payment_interfaces").add("razorpay", PaymentRazorpay);
+registry.category("pos_payment_providers").add("razorpay", PaymentRazorpay);

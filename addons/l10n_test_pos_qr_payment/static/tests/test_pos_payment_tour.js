@@ -35,7 +35,7 @@ function addProductandPay(isPartialPay = false) {
                   PaymentScreen.clickNumpad("+10"),
                   {
                       content: "Display QR Code Payment dialog",
-                      trigger: ".button.send_payment_request.highlight",
+                      trigger: "button.send_payment_request",
                       run: "click",
                   },
               ]
@@ -71,7 +71,7 @@ registry.category("web_tour.tours").add("PaymentScreenWithQRPayment", {
             PaymentScreen.validateButtonIsHighlighted(false),
             {
                 content: "Retry to display QR Code Payment dialog",
-                trigger: ".button.send_payment_request.highlight",
+                trigger: "button.send_payment_request",
                 run: "click",
             },
             isQRDisplayedinDialog(),
@@ -84,7 +84,7 @@ registry.category("web_tour.tours").add("PaymentScreenWithQRPayment", {
             isQRDisplayedinDialog(),
             Dialog.confirm(),
             {
-                trigger: ".electronic_status:contains('Successful')",
+                trigger: ".paymentline_status_title:contains('Successful')",
             },
             PaymentScreen.clickPaymentMethod("Bank"),
             PaymentScreen.clickValidate(),
