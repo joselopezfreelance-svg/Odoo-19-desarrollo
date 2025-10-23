@@ -268,6 +268,32 @@ class TestMultiCompanySetup(TestMailMCCommon, HttpCase):
                 subtype_xmlid="mail.mt_comment",
             )
 
+    def test_inbox_access_with_multi_company_recipients(self):
+        """
+        Test that the inbox is accessible when the user is mentioned
+        in a message sent to a partner from another company.
+        """
+        partner_c1 = self.env['res.partner'].create({
+            'name': 'Partner C1',
+            'company_id': self.company_admin.id,
+            'email': 'partner.c1@test.com',
+        })
+        self.test_records_mc[0].message_post(
+            body='Hello!',
+            message_type='comment',
+            subtype_xmlid='mail.mt_comment',
+            partner_ids=(self.partner_employee_c2 | partner_c1).ids,
+        )
+
+        # Ensure user_employee_c2 is in company_2 and doesn't have access to partner_c1
+        self.assertEqual(self.user_employee_c2.company_ids.ids, self.company_2.ids)
+        with self.assertRaises(AccessError):
+            self.env['res.partner'].with_user(self.user_employee_c2).browse(partner_c1.id).read(['name'])
+
+        self.authenticate(self.user_employee_c2.login, self.user_employee_c2.login)
+        messages = self.make_jsonrpc_request("/mail/inbox/messages")
+        self.assertEqual(len(messages['data']['mail.message']), 1)
+
 
 @tagged('-at_install', 'post_install', 'multi_company', 'mail_controller')
 class TestMultiCompanyRedirect(MailCommon, HttpCase):
