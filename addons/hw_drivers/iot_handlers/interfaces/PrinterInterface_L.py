@@ -2,6 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from cups import Connection as CupsConnection
+import logging
 from re import sub
 from threading import Lock
 import time
@@ -9,6 +10,7 @@ import time
 from odoo.addons.hw_drivers.interface import Interface
 
 conn = CupsConnection()
+_logger = logging.getLogger(__name__)
 PPDs = conn.getPPDs()
 cups_lock = Lock()  # We can only make one call to Cups at a time
 
@@ -20,6 +22,7 @@ class PrinterInterface(Interface):
     def __init__(self):
         super().__init__()
         self.start_time = time.time()
+        self.printer_devices = {}  # Keeps the printer in the class instance to avoid removin
 
     def get_devices(self):
         discovered_devices = {}
@@ -35,6 +38,7 @@ class PrinterInterface(Interface):
                         'device-class': device_class,
                         'device-make-and-model': printer_name,  # give name set in Cups
                         'device-id': '',
+                        'disconnect_counter': 0,
                     })
                     devices.update({printer_name: printer})
 
@@ -43,9 +47,11 @@ class PrinterInterface(Interface):
             device.update({
                 'identifier': identifier,
                 'url': path,
+                'disconnect_counter': 0,
             })
             discovered_devices.update({identifier: device})
 
+        self.printer_devices.update(discovered_devices)
         # Let get_devices be called again every 20 seconds (get_devices of PrinterInterface
         # takes between 4 and 15 seconds) but increase the delay to 2 minutes if it has been
         # running for more than 1 hour
@@ -53,7 +59,18 @@ class PrinterInterface(Interface):
             self._loop_delay = 120
             self.start_time = None  # Reset start_time to avoid changing the loop delay again
 
-        return discovered_devices
+        # Devices previously known but not seen this call
+        missing = set(self.printer_devices) - set(discovered_devices)
+        for identifier in missing:
+            printer = self.printer_devices.get(identifier, {})
+            if printer["disconnect_counter"] >= 2:
+                _logger.warning('Printer %s is now disconnected', identifier)
+                self.printer_devices.pop(identifier, None)
+            else:
+                _logger.info('Printer %s not seen, increasing disconnect counter to %d', identifier, printer["disconnect_counter"] + 1)
+                printer["disconnect_counter"] += 1
+
+        return self.printer_devices
 
     def get_identifier(self, path):
         """
