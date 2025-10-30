@@ -5,7 +5,8 @@ from odoo import api, Command, models, fields
 from odoo.http import request
 from odoo.tools import email_normalize, get_lang, html2plaintext, is_html_empty, plaintext2html
 from odoo.addons.mail.tools.discuss import Store
-from odoo.exceptions import ValidationError
+from odoo.addons.phone_validation.tools import phone_validation
+from odoo.exceptions import UserError, ValidationError
 
 
 class ChatbotScript(models.Model):
@@ -206,7 +207,6 @@ class ChatbotScript(models.Model):
         email_normalized = email_normalize(email_address)
 
         posted_message = False
-        error_message = False
         if not email_normalized:
             error_message = self.env._(
                 "'%(input_email)s' does not look like a valid email. Can you please try again?",
@@ -217,7 +217,25 @@ class ChatbotScript(models.Model):
         return {
             'success': bool(email_normalized),
             'posted_message': posted_message,
-            'error_message': error_message,
+        }
+
+    def _validate_phone(self, phone_number, discuss_channel):
+        phone_number = html2plaintext(phone_number)
+        posted_message = False
+        phone_status = False
+        try:
+            # Validate the phone number using phone_parse, which raises on invalid input.
+            phone_validation.phone_parse(phone_number, discuss_channel.country_id.code)
+            phone_status = True
+        except UserError:
+            error_message = self.env._(
+                "'%(input_phone)s' does not look like a valid phone number. Can you please try again?",
+                input_phone=phone_number,
+            )
+            posted_message = discuss_channel._chatbot_post_message(self, plaintext2html(error_message))
+        return {
+            "success": phone_status,
+            "posted_message": posted_message,
         }
 
     def _get_chatbot_language(self):
