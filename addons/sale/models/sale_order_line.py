@@ -614,7 +614,7 @@ class SaleOrderLine(models.Model):
             product=self.product_id,
             taxes=self.tax_id,
             price_unit=self.price_unit,
-            quantity=self.product_uom_qty,
+            quantity=kwargs.pop('quantity', self.product_uom_qty),
             discount=self.discount,
             price_subtotal=self.price_subtotal,
             **kwargs,

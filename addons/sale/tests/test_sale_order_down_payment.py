@@ -62,6 +62,19 @@ class TestSaleOrderDownPayment(TestSaleCommon):
             'tax_id': False,
         })
 
+        # Create a Sale Order that has a product with 0 ordered quantity
+        cls.sale_order_zero_qantity = SaleOrder.create({
+            'partner_id': cls.partner_a.id,
+            'partner_invoice_id': cls.partner_a.id,
+            'partner_shipping_id': cls.partner_a.id,
+            'order_line': [Command.create({
+                'product_id': cls.company_data['product_service_delivery'].id,
+                'product_uom_qty': 0,
+                'qty_delivered': 10,
+                'tax_id': [Command.link(cls.tax_15.id)],
+            })],
+        })
+
         cls.revenue_account = cls.company_data['default_account_revenue']
         cls.receivable_account = cls.company_data['default_account_receivable']
 
@@ -85,10 +98,14 @@ class TestSaleOrderDownPayment(TestSaleCommon):
 
     @classmethod
     def make_downpayment(cls, **kwargs):
+        cls.make_so_downpayment(cls.sale_order, **kwargs)
+
+    @classmethod
+    def make_so_downpayment(cls, sale_order, **kwargs):
         so_context = {
             'active_model': 'sale.order',
-            'active_ids': [cls.sale_order.id],
-            'active_id': cls.sale_order.id,
+            'active_ids': [sale_order.id],
+            'active_id': sale_order.id,
             'default_journal_id': cls.company_data['default_journal_sale'].id,
         }
         payment_params = {
@@ -99,8 +116,8 @@ class TestSaleOrderDownPayment(TestSaleCommon):
         }
         downpayment = cls.env['sale.advance.payment.inv'].with_context(so_context).create(payment_params)
         downpayment.create_invoices()
-        if cls.sale_order.state == 'draft':
-            cls.sale_order.action_confirm()
+        if sale_order.state == 'draft':
+            sale_order.action_confirm()
 
     def _assert_invoice_lines_values(self, lines, expected):
         return self.assertRecordValues(lines, [dict(zip(expected[0], x)) for x in expected[1:]])
@@ -1073,3 +1090,20 @@ class TestSaleOrderDownPayment(TestSaleCommon):
         reversal_move.action_post()
         self.assertEqual(reversal_move.move_type, 'out_refund')
         self.assertIn('ref', so_dp_line.name)
+
+    def test_downpayment_on_so_with_zero_ordered_quantity(self):
+        self.sale_order_zero_qantity.action_confirm()
+        self.make_so_downpayment(self.sale_order_zero_qantity)
+        invoice = self.sale_order_zero_qantity.invoice_ids
+        # ruff: noqa: E202
+        expected = [
+            # keys
+            ['account_id',               'tax_ids',               'balance',    'price_total'],
+            # base lines
+            [self.revenue_account.id,    self.tax_15.ids,         -900,          1035.0      ],
+            # taxes
+            [self.tax_account.id,        self.env['account.tax'], -135.0,        0           ],
+            # receivable
+            [self.receivable_account.id, self.env['account.tax'],  1035.0,       0           ],
+        ]
+        self._assert_invoice_lines_values(invoice.line_ids, expected)
