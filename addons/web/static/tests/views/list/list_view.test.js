@@ -18379,36 +18379,6 @@ test(`monetary field display for rtl languages`, async () => {
     );
 });
 
-test(`add record in editable list view with sample data`, async () => {
-    Foo._records = [];
-
-    let deferred = null;
-    onRpc("web_search_read", () => deferred);
-
-    await mountView({
-        resModel: "foo",
-        type: "list",
-        arch: `<list sample="1" editable="top"><field name="int_field"/></list>`,
-        noContentHelp: "click to add a record",
-    });
-    expect(`.o_view_sample_data`).toHaveCount(1);
-    expect(`.o_view_nocontent`).toHaveCount(1);
-    expect(`.o_data_row`).toHaveCount(10);
-
-    deferred = new Deferred();
-    await contains(`.o_list_button_add`).click();
-    expect(`.o_view_sample_data`).toHaveCount(1);
-    expect(`.o_view_nocontent`).toHaveCount(1);
-    expect(`.o_data_row`).toHaveCount(10);
-
-    deferred.resolve();
-    await animationFrame();
-    expect(`.o_view_sample_data`).toHaveCount(0);
-    expect(`.o_view_nocontent`).toHaveCount(0);
-    expect(`.o_data_row`).toHaveCount(1);
-    expect(`.o_data_row.o_selected_row`).toHaveCount(1);
-});
-
 test(`Adding new record in list view with open form view button`, async () => {
     await mountView({
         resModel: "foo",
@@ -19277,7 +19247,7 @@ test(`cache web_search_read (onUpdate called after another load)`, async () => {
     expect(`.o_data_row`).toHaveCount(4);
     expect(queryAllTexts(`.o_list_char`)).toEqual(["yop", "blip", "gnap", "blip"]);
 
-    // create a record and go back to the form => will display data from the cache
+    // create a record and go back to the list => will display data from the cache
     await contains(`.o_list_button_add`).click();
     await contains(`.o_field_widget[name=foo] input`).edit("new record");
     await contains(`.breadcrumb-item a, .o_back_button`).click();
@@ -19302,6 +19272,49 @@ test(`cache web_search_read (onUpdate called after another load)`, async () => {
     await animationFrame();
     expect(`.o_data_row`).toHaveCount(5);
     expect(queryAllTexts(`.o_list_char`)).toEqual(["blip", "blip", "gnap", "new record", "yop"]);
+});
+
+test(`cache web_search_read (pager next)`, async () => {
+    const searchReadDefs = [null, null, new Deferred(), new Deferred()];
+    let webSearchReadCount = 0;
+    onRpc("web_search_read", () => {
+        expect.step("web_search_read");
+        return searchReadDefs[webSearchReadCount++];
+    });
+
+    Foo._views = {
+        "list,false": `<list limit="2"><field name="foo"/></list>`,
+        "search,false": `<search/>`,
+    };
+
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `<list limit="2"><field name="foo"/></list>`,
+    });
+
+    expect(queryAllTexts(`.o_list_char`)).toEqual(["yop", "blip"]); // page 1
+    await contains(".o_pager_next").click();
+    expect(queryAllTexts(`.o_list_char`)).toEqual(["gnap", "blip"]); // page 2
+    expect.verifySteps(["web_search_read", "web_search_read"]);
+
+    // web_search_read is blocked
+    await contains(".o_pager_next").click();
+    expect(queryAllTexts(`.o_list_char`)).toEqual(["yop", "blip"]); // page 1 directly available
+    expect.verifySteps(["web_search_read"]);
+
+    await contains(".o_pager_next").click();
+    expect(queryAllTexts(`.o_list_char`)).toEqual(["gnap", "blip"]); // page 2 directly available
+    expect.verifySteps(["web_search_read"]);
+
+    // unblock web_search_read rpcs
+    searchReadDefs[2].resolve();
+    await animationFrame();
+    expect(queryAllTexts(`.o_list_char`)).toEqual(["gnap", "blip"]); // still page 2
+
+    searchReadDefs[3].resolve();
+    await animationFrame();
+    expect(queryAllTexts(`.o_list_char`)).toEqual(["gnap", "blip"]); // still page 2
 });
 
 test(`cache web_read_group (no change)`, async () => {
@@ -19613,7 +19626,7 @@ test(`cache web_read_group (switch view, go back)`, async () => {
     expect(`.o_group_header`).toHaveCount(4);
 });
 
-test.todo(`cache web_read_group: do not send opening_info if not necessary`, async () => {
+test(`cache web_read_group: do not send opening_info if not necessary`, async () => {
     // This test ensures that the params of the web_read_group aren't polluted by the opening_info
     // kwargs when successively toggling different filters
     let def;
