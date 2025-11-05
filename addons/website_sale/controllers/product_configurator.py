@@ -94,6 +94,57 @@ class WebsiteSaleProductConfiguratorController(SaleProductConfiguratorController
         self._populate_currency_and_pricelist(kwargs)
         return super().sale_product_configurator_get_optional_products(*args, **kwargs)
 
+    def _get_product_information(
+        self,
+        product_template,
+        combination,
+        currency,
+        pricelist,
+        so_date,
+        quantity=1,
+        product_uom_id=None,
+        show_packaging=True,
+        **kwargs,
+    ):
+        """
+        Override of `sale` filtering the uoms if the request is for a website.
+
+        :param bool is_for_website: Whether the request is for a website
+        """
+        if request.is_frontend:
+            uom = product_uom_id and request.env['uom.uom'].browse(product_uom_id)
+            uom_id = uom.id if uom and uom._is_available() else product_template._get_main_uom().id
+        else:
+            uom_id = product_uom_id
+
+        values = super()._get_product_information(
+            product_template,
+            combination,
+            currency,
+            pricelist,
+            so_date,
+            quantity,
+            uom_id,
+            show_packaging,
+            **kwargs,
+            )
+
+        if request.is_frontend:
+            if (
+                show_packaging
+                and product_template.with_context(is_website=True)._has_multiple_uoms()
+            ):
+                values['available_uoms'] = (
+                    product_template
+                    .with_context(is_website=True)
+                    ._get_available_uoms().read(['id', 'display_name'])
+                )
+            else:
+                values.pop('available_uoms', None)
+        # Shouldn't be sent client-side
+        values.pop('pricelist_rule_id', None)
+        return values
+
     def _get_basic_product_information(
         self, product_or_template, pricelist, combination, currency=None, date=None, **kwargs
     ):
