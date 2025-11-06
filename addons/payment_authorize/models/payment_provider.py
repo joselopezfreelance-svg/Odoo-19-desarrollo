@@ -6,6 +6,7 @@ import pprint
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Command
+from odoo.tools import urls
 
 from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_authorize import const
@@ -42,6 +43,13 @@ class PaymentProvider(models.Model):
         string="API Client Key",
         help="The public client key. To generate directly from Odoo or from Authorize.Net backend.",
         copy=False,
+    )
+    authorize_webhook_id = fields.Char(
+        string="Webhook ID",
+        help="The ID of the webhook created in Authorize.Net",
+        copy=False,
+        readonly=True,
+        groups='base.group_system',
     )
 
     # === CONSTRAINT METHODS ===#
@@ -133,3 +141,131 @@ class PaymentProvider(models.Model):
             'client_key': self.authorize_client_key,
         }
         return json.dumps(inline_form_values)
+
+    def _authorize_create_webhook(self):
+        """Create a webhook in Authorize.Net for transaction notifications.
+
+        Note: self.ensure_one()
+
+        :return: None
+        """
+        self.ensure_one()
+
+        webhook_url = urls.urljoin(self.get_base_url(), '/payment/authorize/webhook')
+        webhook_data = {
+            'name': 'Odoo webhook',
+            'url': webhook_url,
+            'eventTypes': const.WEBHOOK_HANDLED_EVENTS,
+            'status': 'active',
+        }
+
+        base_url = 'https://api.authorize.net' if self.state == 'enabled' else 'https://apitest.authorize.net'
+        response = self._send_api_request('POST', f'{base_url}/rest/v1/webhooks', json=webhook_data)
+
+        if webhook_id := response.get('webhookId'):
+            self.authorize_webhook_id = webhook_id
+
+    def action_create_webhook(self):
+        """Create a webhook in Authorize.Net for transaction notifications.
+
+        Note: self.ensure_one()
+
+        :return: A notification action to display the result
+        :rtype: dict
+        """
+        self.ensure_one()
+
+        if self.state == 'disabled':
+            raise UserError(_("Cannot create webhook while the provider is disabled."))
+
+        if self.authorize_webhook_id:
+            raise UserError(_("A webhook already exists. Please use the update button."))
+
+        self._authorize_create_webhook()
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _("Webhook Created"),
+                'message': _("Your Authorize.Net webhook was successfully set up!"),
+                'type': 'success',
+                'sticky': False,
+                'next': {'type': 'ir.actions.act_window_close'},
+            }
+        }
+
+    def action_update_webhook(self):
+        """Update an existing webhook in Authorize.Net by recreating it.
+
+        Note: Authorize.Net's PUT endpoint has issues, so we delete and recreate.
+        Note: self.ensure_one()
+
+        :return: A notification action to display the result
+        :rtype: dict
+        """
+        self.ensure_one()
+
+        if self.state == 'disabled':
+            raise UserError(_("Cannot update webhook while the provider is disabled."))
+
+        if not self.authorize_webhook_id:
+            raise UserError(_("No webhook exists. Please create one first."))
+
+        old_webhook_id = self.authorize_webhook_id
+
+        base_url = 'https://api.authorize.net' if self.state == 'enabled' else 'https://apitest.authorize.net'
+        try:
+            self._send_api_request('DELETE', f'{base_url}/rest/v1/webhooks/{old_webhook_id}')
+            _logger.info("Successfully deleted old webhook %s", old_webhook_id)
+        except ValidationError as error:
+            _logger.warning("Failed to delete old webhook %s: %s", old_webhook_id, error)
+
+        self.authorize_webhook_id = False
+
+        self._authorize_create_webhook()
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _("Webhook Updated"),
+                'message': _("Your Authorize.Net webhook was successfully updated!"),
+                'type': 'success',
+                'sticky': False,
+                'next': {'type': 'ir.actions.act_window_close'}
+            }
+        }
+
+    def _build_request_headers(self, method, endpoint, payload, **kwargs):
+        """Override of `payment` to build the headers for Authorize.Net REST API."""
+        if self.code != 'authorize':
+            return super()._build_request_headers(method, endpoint, payload, **kwargs)
+
+        return {'Content-Type': 'application/json'}
+
+    def _build_request_auth(self, **kwargs):
+        """Override of `payment` to build HTTP Basic Auth for Authorize.Net REST API."""
+        if self.code != 'authorize':
+            return super()._build_request_auth(**kwargs)
+
+        return self.authorize_login, self.authorize_transaction_key
+
+    def _parse_response_content(self, response, **kwargs):
+        """Override of `payment` to handle empty responses from DELETE requests."""
+        if self.code != 'authorize':
+            return super()._parse_response_content(response, **kwargs)
+
+        # DELETE requests return empty body
+        if not response.content:
+            return {}
+
+        return response.json()
+
+    def _get_validation_currency(self):
+        """Override of `payment` to return the currency for Authorize.Net validation operation."""
+        res = super()._get_validation_currency()
+        if self.code != 'authorize':
+            return res
+
+        return self.available_currency_ids[:1]
