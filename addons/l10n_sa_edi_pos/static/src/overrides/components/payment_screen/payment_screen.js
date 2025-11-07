@@ -10,7 +10,26 @@ patch(PaymentScreen.prototype, {
         await super._finalizeValidation(...arguments);
         const order = this.currentOrder;
         // note: isSACompany guarantees order.is_to_invoice()
+<<<<<<< e0a1941ab807f837b1b04917a5b9ceaf6fc4020e
         if (order.isSACompany() && order.finalized && order.l10n_sa_invoice_edi_state !== "sent") {
+||||||| 872c93c29d5408e981a7fda431d679de2c10f337
+        // Skip if invoice is not mandatory(Ex: settlement)
+        if (
+            order.isSACompany() &&
+            order.finalized &&
+            order.l10n_sa_invoice_edi_state !== "sent" &&
+            order.isInvoiceMandatoryForSA()
+        ) {
+=======
+        // Skip if invoice is not mandatory(Ex: settlement)
+        // note: Skips entirely if journal is not onboarded or electronic invoicing is not selected
+        if (
+            order.isSACompany() &&
+            order.finalized &&
+            !order.l10n_sa_invoice_qr_code_str &&
+            order.isInvoiceMandatoryForSA()
+        ) {
+>>>>>>> ee1772329e6941a9d9f326c0b25b3864aed3d8bc
             const orderError = _t("%s by going to Backend > Orders > Invoice", order.pos_reference);
             const href = `/odoo/customer-invoices/${this.currentOrder?.raw?.account_move}`;
             const link = markup`<a target="_blank" href=${href} class="text-info fw-bolder">${_t(
