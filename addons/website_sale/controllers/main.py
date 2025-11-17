@@ -226,14 +226,13 @@ class WebsiteSale(payment_portal.PaymentPortal):
     def _shop_get_query_url_kwargs(
         self, search, min_price, max_price, order=None, tags=None, **kwargs
     ):
-        attribute_values = request.session.get('attribute_values', [])
         return {
             'search': search,
             'min_price': min_price,
             'max_price': max_price,
             'order': order,
             'tags': tags,
-            'attribute_values': attribute_values,
+            **request.session.get('attribute_value_params', {}),
         }
 
     def _get_additional_shop_values(self, values, **kwargs):
@@ -260,6 +259,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
         handle_params_access_error=lambda e, **kwargs: NotFound.code,
     )
     def shop(self, page=0, category=None, search='', min_price=0.0, max_price=0.0, tags='', **post):
+        # Hide attribute name in attribute value slug.
+        request.update_context(show_attribute=False)
+
         if not request.website.has_ecommerce_access():
             return request.redirect(f'/web/login?redirect={request.httprequest.path}')
 
@@ -288,15 +290,21 @@ class WebsiteSale(payment_portal.PaymentPortal):
         ppr = website.shop_ppr or 4
         gap = website.shop_gap or "16px"
 
-        request_args = request.httprequest.args
-        attribute_values = request_args.getlist('attribute_values')
-        attribute_value_dict = self._get_attribute_value_dict(attribute_values)
+        attribute_value_params = self._get_attribute_value_params(post)
+        attribute_value_dict = self._get_attribute_value_dict(attribute_value_params)
+        if not attribute_value_dict:
+            # TODO: remove support for `attribute_values` param in version 20 (or later).
+            attribute_values = request.httprequest.args.getlist('attribute_values')
+            attribute_value_params = {
+                'attribute_values': attribute_values
+            } if attribute_values else {}
+            attribute_value_dict = self._old_get_attribute_value_dict(attribute_values)
         attribute_ids = set(attribute_value_dict.keys())
         attribute_value_ids = set(itertools.chain.from_iterable(attribute_value_dict.values()))
-        if attribute_values:
-            request.session['attribute_values'] = attribute_values
+        if attribute_value_params:
+            request.session['attribute_value_params'] = attribute_value_params
         else:
-            request.session.pop('attribute_values', None)
+            request.session.pop('attribute_value_params', None)
 
         filter_by_tags_enabled = website.is_view_active('website_sale.filter_products_tags')
         if filter_by_tags_enabled:
@@ -517,6 +525,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
         handle_params_access_error=lambda e, **kwargs: NotFound.code,
     )
     def product(self, product, pricelist=None, **kwargs):
+        # Hide attribute name in attribute value slug.
+        request.update_context(show_attribute=False)
+
         if not request.website.has_ecommerce_access():
             return request.redirect(f'/web/login?redirect={request.httprequest.path}')
 
@@ -742,17 +753,18 @@ class WebsiteSale(payment_portal.PaymentPortal):
             product_markup_data.append(self._prepare_breadcrumb_markup_data(
                 request.website.get_base_url(), category, product.name
             ))
+        keep = QueryURL(self._get_shop_path(), **request.session.get('attribute_value_params', {}))
 
-        if (last_attributes_search := request.session.get('attribute_values', [])):
-            keep = QueryURL(
-                self._get_shop_path(),
-                attribute_values=last_attributes_search
-            )
-        else:
-            keep = QueryURL(self._get_shop_path())
-
-        if attribute_values := kwargs.get('attribute_values', ''):
-            attribute_value_ids = {int(i) for i in attribute_values.split(',')}
+        attribute_value_params = self._get_attribute_value_params(kwargs)
+        attribute_value_dict = self._get_attribute_value_dict(attribute_value_params)
+        attribute_value_ids = set(itertools.chain.from_iterable(attribute_value_dict.values()))
+        if not attribute_value_dict:
+            # TODO: remove support for `attribute_values` param in version 20 (or later).
+            attribute_values = kwargs.get('attribute_values', '')
+            attribute_value_ids = {
+                int(i) for i in attribute_values.split(',')
+            } if attribute_values else set()
+        if attribute_value_ids:
             combination = product.attribute_line_ids.mapped(
                 lambda ptal: (
                     ptal.product_template_value_ids.filtered(
@@ -1913,12 +1925,41 @@ class WebsiteSale(payment_portal.PaymentPortal):
         return path
 
     @staticmethod
-    def _get_attribute_value_dict(attribute_values):
-        """ Parses a list of attribute value query params, and returns a dict grouping attribute
-        value ids by attribute id.
+    def _get_attribute_value_params(query_params):
+        """ Return the attribute-related query params, from a dict of query params.
 
-        :param list(str) attribute_values: The list of attribute value query parameters to parse.
-        :return: A dict grouping attribute value ids by attribute id.
+        :param dict(str, str) query_params: The query params from which to compute the mapping.
+        :return: The attribute-related query params.
+        :rtype: dict(str, str)
+        """
+        return {
+            attr: attr_values for attr, attr_values in query_params.items() if (
+                attr.startswith('attr-') and attr_values
+            )
+        }
+
+    def _get_attribute_value_dict(self, attribute_value_params):
+        """ Return a dict mapping attribute IDs to lists of attribute value IDs, from a dict of
+        query params.
+
+        :param dict(str, str) attribute_value_params: The query params from which to compute the
+            mapping.
+        :return: A dict mapping attribute IDs to lists of attribute value IDs.
+        :rtype: dict(int, list(int))
+        """
+        unslug = self.env['ir.http']._unslug
+        return {
+            unslug(attr)[1]: [unslug(attr_value)[1] for attr_value in attr_values.split(',')]
+            for attr, attr_values in attribute_value_params.items()
+        }
+
+    @staticmethod
+    def _old_get_attribute_value_dict(attribute_values):
+        """ Return a dict mapping attribute IDs to lists of attribute value IDs, from a list of
+        query params.
+
+        :param list(str) attribute_values: The query params from which to compute the mapping.
+        :return: A dict mapping attribute IDs to lists of attribute value IDs.
         :rtype: dict(int, list(int))
         """
         attribute_value_pairs = [value.split('-') for value in attribute_values if value]
