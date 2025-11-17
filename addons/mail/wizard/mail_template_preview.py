@@ -26,7 +26,8 @@ class MailTemplatePreview(models.TransientModel):
 
     @api.model
     def _selection_languages(self):
-        return self.env['res.lang'].get_installed()
+        langDataDict = self.env["res.lang"]._get_active_by("code")
+        return [(lang, langData["url_code"].split("_").pop(0).upper()) for lang, langData in langDataDict.items()]
 
 
     mail_template_id = fields.Many2one('mail.template', string='Related Mail Template', required=True)
@@ -38,7 +39,7 @@ class MailTemplatePreview(models.TransientModel):
         selection='_selection_target_model',
         store=True
     )
-    lang = fields.Selection(_selection_languages, string='Template Preview Language')
+    lang = fields.Selection(_selection_languages, string='Template Preview Language', default= lambda self: self.env.user.lang)
     no_record = fields.Boolean('No Record', compute='_compute_no_record')
     error_msg = fields.Char('Error Message', compute='_compute_mail_template_fields')
     # Fields same than the mail.template model, computed with resource_ref and lang
