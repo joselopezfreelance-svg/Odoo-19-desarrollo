@@ -39,11 +39,11 @@ patch(Composer.prototype, {
     },
 
     get canProcessMessage() {
-        return super.canProcessMessage || (this.message && this.message.rating_value);
+        return super.canProcessMessage || (this.message && this.message.rating_id);
     },
 
     get askDeleteFromEdit() {
-        return super.askDeleteFromEdit && !this.message.rating_value;
+        return super.askDeleteFromEdit && !this.message.rating_id;
     },
 
     onMoveStar(ev) {

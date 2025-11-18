@@ -22,6 +22,7 @@ patch(Message.prototype, {
             this.message.rating_id.publisher_datetime,
             "yyyy-MM-dd HH:mm:ss"
         );
+    },
 
     onClikEditComment() {
         this.state.editRating = !this.state.editRating;

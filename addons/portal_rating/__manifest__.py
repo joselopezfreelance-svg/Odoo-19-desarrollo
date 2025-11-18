@@ -25,9 +25,9 @@ inclusion of rating directly within the customer portal discuss widget.
             'portal_rating/static/src/xml/portal_rating_composer.xml',
             'portal_rating/static/src/xml/portal_tools.xml',
             # needed for fields definition on lazy loading the portal chatter
+            'mail/static/src/utils/common/local_storage.js',
             'mail/static/src/utils/common/misc.js',
-            'mail/static/src/model/**.js',
-            'mail/static/src/core/common/record.js',
+            'mail/static/src/model/**.*',
             'rating/static/src/core/common/rating_model.js',
             'portal_rating/static/src/core/common/rating_model_patch.js',
         ],
