@@ -222,8 +222,15 @@ def to_pdf_stream(attachment) -> io.BytesIO | None:
     if not attachment.raw:
         _logger.warning("%s has no raw data.", attachment)
         return None
-    stream = io.BytesIO(attachment.raw)
-    if attachment.mimetype == 'application/pdf':
+
+    attachment_raw = attachment.raw
+    if document := attachment.document_ids[:1]:
+        attachment_has_embedded_pdf = document.has_embedded_pdf if ('has_embedded_pdf' in document._fields) else False
+        if attachment_has_embedded_pdf:
+            attachment_raw = document._extract_pdf_from_xml()
+
+    stream = io.BytesIO(attachment_raw)
+    if attachment.mimetype == 'application/pdf' or attachment_has_embedded_pdf:
         return stream
     elif attachment.mimetype.startswith('image'):
         output_stream = io.BytesIO()
