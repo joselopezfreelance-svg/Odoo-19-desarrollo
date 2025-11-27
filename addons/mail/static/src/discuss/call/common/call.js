@@ -1,5 +1,6 @@
 import { BlurPerformanceWarning } from "@mail/discuss/call/common/blur_performance_warning";
 import { CallActionList } from "@mail/discuss/call/common/call_action_list";
+import { CallPresentationBar } from "@mail/discuss/call/common/call_presentation_bar";
 import { CallParticipantCard } from "@mail/discuss/call/common/call_participant_card";
 import { PttAdBanner } from "@mail/discuss/call/common/ptt_ad_banner";
 
@@ -34,6 +35,7 @@ export class Call extends Component {
         ActionList,
         BlurPerformanceWarning,
         CallActionList,
+        CallPresentationBar,
         CallParticipantCard,
         PttAdBanner,
     };
