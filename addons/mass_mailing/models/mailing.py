@@ -5,6 +5,7 @@ from collections import defaultdict
 import hashlib
 import hmac
 import io
+import json
 import logging
 import lxml
 import random
@@ -810,6 +811,31 @@ class MailingMailing(models.Model):
         )
 
         return values_list
+
+    def action_model_mass_mail(self, res_model, target_ids):
+        """ Open a new mailing with the passed records as default target domain.
+            If the user doesn't have mailing access, open the simplified multi-send composer instead.
+        """
+        if not hasattr(self.env[res_model], '_mailing_enabled') or not self.env[res_model]._mailing_enabled:
+            raise UserError(_('Sending mailings to this model is not supported'))
+        if not self.env.user.has_group('mass_mailing.group_mass_mailing_user'):
+            return self.env['ir.actions.act_window']._for_xml_id('mail.action_partner_mass_mail')
+
+        context = {
+            'default_mailing_model_id': self.env['ir.model']._get_id(res_model),
+        }
+        if res_model == 'mailing.list':
+            context['default_contact_list_ids'] = target_ids
+        else:
+            context['default_mailing_domain'] = json.dumps([('id', 'in', target_ids)])
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'mailing.mailing',
+            'views': [[False, 'form']],
+            'view_mode': 'form',
+            'target': 'current',
+            'context': context,
+        }
 
     # ------------------------------------------------------
     # A/B Test
