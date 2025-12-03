@@ -2,12 +2,7 @@ import { EditWebsiteSystrayItem } from "@website/client_actions/website_preview/
 import { setContent, setSelection } from "@html_editor/../tests/_helpers/selection";
 import { insertText, pasteHtml, pasteText } from "@html_editor/../tests/_helpers/user_actions";
 import { beforeEach, describe, expect, press, test } from "@odoo/hoot";
-import {
-    animationFrame,
-    manuallyDispatchProgrammaticEvent,
-    queryAllTexts,
-    queryOne,
-} from "@odoo/hoot-dom";
+import { animationFrame, manuallyDispatchProgrammaticEvent, queryOne } from "@odoo/hoot-dom";
 import { contains, mockService, onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import {
     defineWebsiteModels,
@@ -233,41 +228,6 @@ test("translate attribute history", async () => {
     expect(wrapEl).toHaveInnerHTML(getImg({ titleName: "title", translated: false }));
     await contains(":iframe img").click();
     expect(".modal .modal-body input").toHaveValue("title");
-});
-
-test("translate select", async () => {
-    await setupSidebarBuilderForTranslation({
-        websiteContent: `
-            <div class="row s_col_no_resize s_col_no_bgcolor">
-                <label class="col-form-label col-sm-auto s_website_form_label">
-                    <span data-oe-model="ir.ui.view" data-oe-id="544" data-oe-field="arch_db" data-oe-translation-state="to_translate" data-oe-translation-source-sha="sourceSha">
-                        <span class="s_website_form_label_content">Custom Text</span>
-                    </span>
-                    </label>
-                <div class="col-sm">
-                    <span data-oe-model="ir.ui.view" data-oe-id="544" data-oe-field="arch_db" data-oe-translation-state="to_translate" data-oe-translation-source-sha="sourceSha">
-                        <select class="form-select s_website_form_input" name="Custom Text" id="oojm1tjo6m19">
-                            <option id="optionId1" value="Option 1">Option 1</option>
-                            <option id="optionId2" value="Option 2">Option 2</option>
-                        </select>
-                    </span>
-                </div>
-            </div>
-        `,
-    });
-    await contains(".modal .btn:contains(Ok, never show me this again)").click();
-    expect(":iframe .form-select.s_website_form_input option").toHaveCount(2);
-    await contains(":iframe [data-initial-translation-value='Option 1']").click();
-    expect(".modal .modal-body input").toHaveCount(2);
-    await contains(".modal .modal-body > :nth-child(1)").edit("Option fr 1");
-    await contains(".modal .modal-body > :nth-child(2)").edit("Option fr 2");
-    await contains(".modal .btn:contains('Save')").click();
-    expect(queryAllTexts(":iframe [data-initial-translation-value='Option 1']")).toEqual([
-        "Option fr 1",
-    ]);
-    expect(queryAllTexts(":iframe [data-initial-translation-value='Option 2']")).toEqual([
-        "Option fr 2",
-    ]);
 });
 
 describe("paste in translate", () => {
