@@ -333,14 +333,14 @@ class ResourceCalendar(models.Model):
         if self.flexible_hours and lunch:
             return {resource.id: Intervals([], keep_distinct=True) for resource in resources_list}
 
-        domain = Domain.AND([
+        attendances_domain = Domain.AND([
             Domain(domain or Domain.TRUE),
             Domain('calendar_id', '=', self.id),
             Domain('display_type', '=', False),
             Domain('day_period', '!=' if not lunch else '=', 'lunch'),
         ])
 
-        attendances = self.env['resource.calendar.attendance'].search(domain)
+        attendances = self.env['resource.calendar.attendance'].search(attendances_domain)
         # Since we only have one calendar to take in account
         # Group resources per tz they will all have the same result
         resources_per_tz = defaultdict(list)
@@ -404,7 +404,11 @@ class ResourceCalendar(models.Model):
             end_datetime = end_dt.astimezone(tz)
 
             for resource in tz_resources:
-                if resource and not resource_calendars.get(resource, False):
+                # A domain is only provided in extensions of `_work_intervals_batch` so when a domain is present,
+                # we should use the standard attendance intervals rather than the flexible employee special handling.
+                # This prevents a scenario where `_work_intervals_batch` calls this method twice and returns the same
+                # value, causing the them to cancel out.
+                if not domain and resource and not resource_calendars.get(resource, False):
                     # If the resource is fully flexible, return the whole period from start_dt to end_dt with a dummy attendance
                     hours = (end_dt - start_dt).total_seconds() / 3600
                     days = hours / 24
@@ -413,7 +417,7 @@ class ResourceCalendar(models.Model):
                         'duration_days': days,
                     })
                     result_per_resource_id[resource.id] = Intervals([(start_datetime, end_datetime, dummy_attendance)], keep_distinct=True)
-                elif self.flexible_hours or (resource and resource_calendars[resource].flexible_hours):
+                elif not domain and (self.flexible_hours or (resource and resource_calendars[resource].flexible_hours)):
                     # For flexible Calendars, we create intervals to fill in the weekly intervals with the average daily hours
                     # until the full time required hours are met. This gives us the most correct approximation when looking at a daily
                     # and weekly range for time offs and overtime calculations and work entry generation
