@@ -38,6 +38,7 @@ export class BuilderList extends Component {
         defaultNewValue: { type: Object, optional: true },
         columnWidth: { optional: true },
         forbidLastItemRemoval: { type: Boolean, optional: true },
+        showDataLimit: { type: Number, optional: true },
     };
     static defaultProps = {
         addItemTitle: _t("Add"),
@@ -49,6 +50,7 @@ export class BuilderList extends Component {
         defaultNewValue: {},
         columnWidth: {},
         forbidLastItemRemoval: false,
+        showDataLimit: 20,
     };
     static components = { BuilderComponent, SelectMenu };
 
@@ -66,6 +68,7 @@ export class BuilderList extends Component {
         this.commit = commit;
         this.preview = preview;
         this.allRecords = this.formatRawValue(this.props.records);
+        this.state.showDataLimit = this.props.showDataLimit;
 
         onWillUpdateProps((props) => {
             this.allRecords = this.formatRawValue(props.records);
@@ -87,6 +90,14 @@ export class BuilderList extends Component {
         }
     }
 
+    clampShowDataLimit() {
+        const totalLength = this.getIncludedRecords().length;
+        if (this.state.showDataLimit >= totalLength) {
+            this.state.showDataLimit =
+                Math.ceil(totalLength / this.props.showDataLimit) * this.props.showDataLimit;
+        }
+    }
+
     validateProps() {
         // keys match
         const itemShapeKeys = Object.keys(this.props.itemShape);
@@ -95,6 +106,10 @@ export class BuilderList extends Component {
         if (allKeys.size !== itemShapeKeys.length) {
             throw new Error("default properties don't match itemShape");
         }
+    }
+
+    get visibleItems() {
+        return this.getIncludedRecords().slice(0, this.state.showDataLimit);
     }
 
     getIncludedRecords() {
@@ -110,7 +125,10 @@ export class BuilderList extends Component {
         this.dialog.add(BuilderListDialog, {
             excludedRecords: this.getExcludedRecords(),
             includedRecords: this.getIncludedRecords(),
-            save: this.commit,
+            save: (records) => {
+                this.commit(records);
+                this.clampShowDataLimit();
+            },
         });
     }
 
@@ -134,6 +152,7 @@ export class BuilderList extends Component {
         const items = this.getIncludedRecords();
         items.push(record ?? this.makeDefaultItem());
         this.commit(items);
+        this.clampShowDataLimit();
     }
 
     updateRecords() {
@@ -146,15 +165,17 @@ export class BuilderList extends Component {
             .map((record) => selectedRecordsMap.get(record.id) || record)
             .sort((a, b) => (a.display_name || "").localeCompare(b.display_name || ""));
         this.commit(newRecords);
+        this.clampShowDataLimit();
     }
 
     removeAllItems() {
         this.commit([]);
+        this.state.showDataLimit = this.props.showDataLimit;
     }
 
     deleteItem(itemId) {
-        const items = this.getIncludedRecords();
-        this.commit(items.filter((item) => item._id !== itemId));
+        this.commit(this.getIncludedRecords().filter((item) => item._id !== itemId));
+        this.clampShowDataLimit();
     }
 
     reorderItem(itemId, previousId) {
@@ -219,5 +240,9 @@ export class BuilderList extends Component {
         } else {
             this.preview(items);
         }
+    }
+
+    loadMoreItems() {
+        this.state.showDataLimit += this.props.showDataLimit;
     }
 }

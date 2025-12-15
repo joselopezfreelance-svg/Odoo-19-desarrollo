@@ -8,7 +8,7 @@
             <t t-if="state.value?.length > 2">
                 <div class="o_we_table_wrapper">
                     <table t-ref="table">
-                        <t t-set="items" t-value="formatRawValue(state.value)"/>
+                        <t t-set="items" t-value="visibleItems"/>
                         <t t-foreach="items" t-as="item" t-key="item._id">
                             <tr class="o_row_draggable" t-att-data-id="item._id">
                                 <td t-if="props.sortable" class="o_handle_cell w-0">
@@ -53,6 +53,9 @@
                             </tr>
                         </t>
                     </table>
+                    <div t-if="visibleItems.length lt getIncludedRecords().length" class="text-center mt-2">
+                        <button type="button" class="btn btn-success w-50" t-on-click="() => this.loadMoreItems()">Load more</button>
+                    </div>
                 </div>
             </t>
             <div t-if="isMany2X" class="o-hb-select-wrapper">
