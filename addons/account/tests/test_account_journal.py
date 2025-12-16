@@ -78,6 +78,33 @@ class TestAccountJournal(AccountTestInvoicingCommon):
         with self.assertRaisesRegex(UserError, "entries linked to it"), self.cr.savepoint():
             self.company_data['default_journal_sale'].company_id = self.company_data_2['company']
 
+    def test_account_control_post_journal_entry(self):
+        move_vals = {
+            'line_ids': [
+                (0, 0, {
+                    'name': 'debit',
+                    'account_id': self.company_data['default_account_revenue'].id,
+                    'debit': 100.0,
+                    'credit': 0.0,
+                }),
+                (0, 0, {
+                    'name': 'credit',
+                    'account_id': self.company_data['default_account_expense'].id,
+                    'debit': 0.0,
+                    'credit': 100.0,
+                }),
+            ],
+        }
+
+        # Should fail because 'default_account_expense' is not allowed.
+        self.company_data['default_journal_misc'].account_control_ids |= self.company_data['default_account_revenue']
+        with self.assertRaises(UserError), self.cr.savepoint():
+            self.env['account.move'].create(move_vals).action_post()
+
+        # Should be allowed because both accounts are accepted.
+        self.company_data['default_journal_misc'].account_control_ids |= self.company_data['default_account_expense']
+        self.env['account.move'].create(move_vals).action_post()
+
     def test_account_journal_add_new_payment_method_multi(self):
         """
         Test the automatic creation of payment method lines with the mode set to multi
