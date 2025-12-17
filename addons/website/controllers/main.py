@@ -562,6 +562,33 @@ class Website(Home):
         order = order or 'name ASC'
         return 'is_published desc, %s, id desc' % order
 
+    def _sort_results_by_match_priority(self, results, term):
+        """Sort records so matches on both title and body appear first."""
+        if not term or not results:
+            return results
+        term = term.strip().lower()
+        if not term:
+            return results
+
+        def contains(text):
+            return bool(text) and term in text.lower()
+
+        decorated = []
+        for index, record in enumerate(results):
+            name_match = contains(record.get('name'))
+            description_match = contains(record.get('description'))
+            if name_match and description_match:
+                priority = 0
+            elif name_match:
+                priority = 1
+            elif description_match:
+                priority = 2
+            else:
+                priority = 3
+            decorated.append((priority, index, record))
+        decorated.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in decorated]
+
     @http.route('/website/snippet/autocomplete', type='jsonrpc', auth='public', website=True, readonly=True)
     def autocomplete(self, search_type=None, term=None, order=None, limit=5, max_nb_chars=999, options=None):
         """
@@ -596,7 +623,7 @@ class Website(Home):
             }
         term = fuzzy_term or term
         search_results = request.website._search_render_results(search_results, limit)
-
+        print(search_results)
         mappings = []
         results_data = []
         for search_result in search_results:
@@ -607,6 +634,7 @@ class Website(Home):
         if search_type == 'all':
             # Only supported order for 'all' is on name
             results_data.sort(key=lambda r: r.get('name', ''), reverse='name desc' in order)
+        results_data = self._sort_results_by_match_priority(results_data, term)
         results_data = results_data[:limit]
         result = []
         for record in results_data:
