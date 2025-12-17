@@ -5,6 +5,9 @@ from datetime import UTC, datetime, time
 from functools import reduce
 from zoneinfo import ZoneInfo
 
+from dateutil.relativedelta import relativedelta
+from dateutil.rrule import DAILY, rrule
+
 from odoo import api, models
 from odoo.fields import Domain
 from odoo.tools.intervals import Intervals
@@ -90,25 +93,137 @@ class ResPartner(models.Model):
 
     @api.model
     def get_working_hours_for_all_attendees(self, attendee_ids, date_from, date_to, everybody=False):
+        timezone = ZoneInfo(self.env.user.tz or "UTC")
+        start_period = datetime.fromisoformat(date_from).replace(hour=0, minute=0, second=0, tzinfo=timezone)
+        stop_period = datetime.fromisoformat(date_to).replace(hour=23, minute=59, second=59, tzinfo=timezone)
 
-        start_period = datetime.fromisoformat(date_from).replace(hour=0, minute=0, second=0, tzinfo=UTC)
-        stop_period = datetime.fromisoformat(date_to).replace(hour=23, minute=59, second=59, tzinfo=UTC)
-
-        schedule_by_partner = self.env['res.partner'].browse(attendee_ids)._get_schedule(start_period, stop_period, everybody)
+        offset = relativedelta(days=1)
+        schedule_by_partner = (
+            self.env["res.partner"]
+            .browse(attendee_ids)
+            ._get_schedule(
+                start_period - offset,  # We use an 1 day offset to capture work entries that start the day before
+                stop_period + offset,  # We use an 1 day offset to capture work entries that span into the day after
+                everybody,
+            )
+        )
         if not schedule_by_partner:
             return []
-        return self._interval_to_business_hours(reduce(Intervals.__and__, schedule_by_partner.values()))
+        return self._interval_to_business_hours(
+            reduce(Intervals.__and__, schedule_by_partner.values()),
+            start_period,
+            stop_period,
+        )
 
-    def _interval_to_business_hours(self, working_intervals):
-        # This is the format expected by the fullcalendar library to do the overlay
-        return [{
-            "daysOfWeek": [(interval[0].weekday() + 1) % 7],
-            "startTime":  interval[0].astimezone(ZoneInfo(self.env.user.tz or 'UTC')).strftime("%H:%M"),
-            "endTime": interval[1].astimezone(ZoneInfo(self.env.user.tz or 'UTC')).strftime("%H:%M"),
-        } for interval in working_intervals] if working_intervals else [{
-            # 7 is used a dummy value to gray the full week
-            # Returning an empty list would leave the week uncolored
-            "daysOfWeek": [7],
-            "startTime":  datetime.today().strftime("00:00"),
-            "endTime": datetime.today().strftime("00:00"),
-        }]
+    @api.model
+    def get_working_days_for_all_attendees(self, attendee_ids, date_from, date_to):
+        timezone = ZoneInfo(self.env.user.tz or "UTC")
+        start_period = datetime.fromisoformat(date_from).replace(hour=0, minute=0, second=0, tzinfo=timezone)
+        stop_period = datetime.fromisoformat(date_to).replace(hour=23, minute=59, second=59, tzinfo=timezone)
+
+        offset = relativedelta(days=1)
+        schedule_by_partner = (
+            self.env["res.partner"]
+            .browse(attendee_ids)
+            ._get_schedule(
+                start_period - offset,  # We use an 1 day offset to capture work entries that start the day before
+                stop_period + offset,  # We use an 1 day offset to capture work entries that span into the day after
+            )
+        )
+        if not schedule_by_partner:
+            return set()
+
+        return self._intervals_to_business_days(reduce(Intervals.__and__, schedule_by_partner.values()))
+
+    @api.model
+    def _interval_to_business_hours(self, working_intervals, start_period, stop_period):
+        if not working_intervals:
+            return [self._format_fullcalendar_business_hours()]
+
+        business_hours = []
+        for working_interval in working_intervals:
+            localized_start_date = working_interval[0].astimezone(ZoneInfo(self.env.user.tz or "UTC"))
+            localized_end_date = working_interval[1].astimezone(ZoneInfo(self.env.user.tz or "UTC"))
+
+            if (
+                localized_start_date.date() == localized_end_date.date()
+                and localized_start_date >= start_period
+                and localized_end_date <= stop_period
+            ):
+                business_hours.append(
+                    self._format_fullcalendar_business_hours(
+                        weekday=(localized_start_date.weekday() + 1) % 7,
+                        start_time=localized_start_date.strftime("%H:%M"),
+                        end_time=localized_end_date.strftime("%H:%M"),
+                    ),
+                )
+            else:
+                # Handle intervals that might span across days or cross out of the requested period boundaries
+                if localized_start_date >= start_period and localized_start_date <= stop_period:
+                    business_hours.append(
+                        self._format_fullcalendar_business_hours(
+                            weekday=(localized_start_date.weekday() + 1) % 7,
+                            start_time=localized_start_date.strftime("%H:%M"),
+                            end_time="23:59",
+                        ),
+                    )
+                if localized_end_date >= start_period and localized_end_date <= stop_period:
+                    end_time = localized_end_date.strftime("%H:%M")
+                    if end_time != "00:00":
+                        business_hours.append(
+                            self._format_fullcalendar_business_hours(
+                                weekday=(localized_end_date.weekday() + 1) % 7,
+                                start_time="00:00",
+                                end_time=end_time,
+                            ),
+                        )
+
+        return business_hours
+
+    @api.model
+    def _intervals_to_business_days(self, working_intervals):
+        working_days = set()
+        for interval in working_intervals:
+            localized_start_date = interval[0].astimezone(ZoneInfo(self.env.user.tz or "UTC")).date()
+            localized_end_date = interval[1].astimezone(ZoneInfo(self.env.user.tz or "UTC")).date()
+            working_days.add(localized_start_date)
+            if localized_start_date != localized_end_date:
+                working_days.add(localized_end_date)
+
+        return working_days
+
+    @api.model
+    def _format_fullcalendar_business_hours(self, weekday=7, start_time="00:00", end_time="00:00"):
+        """
+        Format business hours values for Fullcalendar so it can grey out unavailable slots in the calendar.
+
+        Fullcalendar is a library that is used by the calendar view. It expects a specifically formatted dictionary for
+        the business hours API option to properly grey out areas where an employee is not available. If an employee has
+        no intervals we return the default values, with weekday=7 as a dummy value to grey out the entire week.
+        Returning nothing would leave the calendar completely uncolored.
+
+        :param int weekday: Day of week (0-6 for Mon-Sun, 7 as dummy to grey entire week). Defaults to 7.
+        :param string start_time: Start time in "HH:MM" format. Defaults to "00:00".
+        :param string end_time: End time in "HH:MM" format. Defaults to "00:00".
+
+        :return: Fullcalendar-business-hours-configuration dict with the keys 'daysOfWeek', 'startTime', and 'endTime'.
+        :rtype: dict
+        """
+        return {
+            "daysOfWeek": [weekday],
+            "startTime": start_time,
+            "endTime": end_time,
+        }
+
+    @api.model
+    def _get_unusual_days(self, attendee_ids, date_from, date_to):
+        timezone = ZoneInfo(self.env.user.tz or "UTC")
+        start_period = datetime.fromisoformat(date_from).replace(hour=0, minute=0, second=0, tzinfo=timezone)
+        stop_period = datetime.fromisoformat(date_to).replace(hour=23, minute=59, second=59, tzinfo=timezone)
+
+        working_days = self.get_working_days_for_all_attendees(attendee_ids, date_from, date_to)
+
+        return {
+            day.strftime("%Y-%m-%d"): (day.date() not in working_days)
+            for day in rrule(DAILY, start_period, until=stop_period)
+        }
