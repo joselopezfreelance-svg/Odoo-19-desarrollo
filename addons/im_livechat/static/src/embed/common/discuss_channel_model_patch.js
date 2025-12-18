@@ -32,15 +32,39 @@ const discussChannelPatch = {
             inverse: "activeLivechats",
         });
     },
-    get displayName() {
-        if (this.channel_type === "livechat" && this.isTransient && this.livechat_operator_id) {
-            return this.getPersonaName(this.livechat_operator_id);
+    get currentAgent() {
+        return this.getFirstCorrespondentByFn("agent", (a, b) => b.id - a.id);
+    },
+    get currentBot() {
+        return this.getFirstCorrespondentByFn("bot", (a, b) => b.id - a.id);
+    },
+    getFirstCorrespondentByFn(type, sortFn) {
+        const orderedCorrespondents = this.channel_member_ids
+            .filter(({ persona }) => persona?.notEq(this.store.self))
+            .sort(sortFn);
+        const fromCorrespondents = orderedCorrespondents.find(
+            (c) => c.livechat_member_type === type
+        );
+        if (fromCorrespondents) {
+            return fromCorrespondents.partner_id;
         }
-        return super.displayName;
+        const orderedHistory = this.livechat_channel_member_history_ids
+            .filter(
+                ({ guest_id, partner_id }) =>
+                    guest_id?.notEq(this.store.self) && partner_id?.notEq(this.store.self)
+            )
+            .sort(sortFn);
+        const fromHistory = orderedHistory.find((c) => c.livechat_member_type === type);
+        if (fromHistory) {
+            return fromHistory.partner_id;
+        }
     },
     get avatarUrl() {
         if (this.channel_type === "livechat") {
-            return this.livechat_operator_id.avatarUrl;
+            const partner = this.currentAgent || this.currentBot;
+            if (partner) {
+                return partner.avatarUrl;
+            }
         }
         return super.avatarUrl;
     },
