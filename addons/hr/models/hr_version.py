@@ -614,6 +614,12 @@ class HrVersion(models.Model):
         else:
             return self.tz
 
+    def _get_days_per_week(self):
+        self.ensure_one()
+        if self.resource_calendar_id:
+            return self.resource_calendar_id._get_days_per_week()
+        return 5
+
     def action_open_version(self):
         self.ensure_one()
 
