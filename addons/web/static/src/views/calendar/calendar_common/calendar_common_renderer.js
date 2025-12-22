@@ -145,6 +145,8 @@ export class CalendarCommonRenderer extends Component {
             dayHeaderFormat: this.env.isSmall
                 ? SHORT_SCALE_TO_HEADER_FORMAT[this.props.model.scale]
                 : SCALE_TO_HEADER_FORMAT[this.props.model.scale],
+            dayHeaderDidMount: this.onDayHeaderDidMount,
+            dayHeaderWillUnmount: this.onDayHeaderWillUnmount,
             dateClick: this.handleDateClick,
             dayCellClassNames: this.getDayCellClassNames,
             events: (_, successCb) => successCb(this.mapRecordsToEvents()),
@@ -202,6 +204,37 @@ export class CalendarCommonRenderer extends Component {
 
     getEndTime(record) {
         return record.end.toFormat(this.timeFormat);
+    }
+
+    // Create all day events when the day header is clicked in week/day view
+    onDayHeaderDidMount(info) {
+        if (this.props.model.scale === "week" || this.props.model.scale === "day") {
+            const date = DateTime.fromJSDate(info.date);
+            const handler = (event) => {
+                this.onDateClick({
+                    date: info.date,
+                    dateStr: date.toISODate(),
+                    allDay: true,
+                    jsEvent: event,
+                });
+            };
+            this.dayHeaderListeners = {
+                ...this.dayHeaderListeners,
+                [date]: handler,
+            };
+            info.el.addEventListener("click", handler);
+        }
+    }
+
+    onDayHeaderWillUnmount(info) {
+        if (this.props.model.scale === "week" || this.props.model.scale === "day") {
+            const date = DateTime.fromJSDate(info.date);
+            const customListener = { ...this.dayHeaderListeners }[date];
+            if (customListener) {
+                info.el.removeEventListener("click", customListener);
+                delete this.dayHeaderListeners[date];
+            }
+        }
     }
 
     computeEventSelector(event) {
