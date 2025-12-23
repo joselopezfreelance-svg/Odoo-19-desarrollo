@@ -35,11 +35,22 @@ class ProductProduct(models.Model):
         read_records = super()._load_pos_data_read(records, config)
         different_currency = config.currency_id != self.env.company.currency_id
         if different_currency:
+<<<<<<< 0439c5647b8bc991c9fc6eebe402a619180eba3b
             for product in read_records:
                 product['lst_price'] = self.env.company.currency_id._convert(
                     product['lst_price'], config.currency_id, self.env.company, fields.Date.today()
                 )
         return read_records
+||||||| 80d64e7b87bb9d99513cfba83da1c42efb6541b1
+            for product in data:
+                product['lst_price'] = self.env.company.currency_id._convert(product['lst_price'], config.currency_id, self.env.company, fields.Date.today())
+        return super()._post_read_pos_data(data)
+=======
+            for product in data:
+                product['lst_price'] = self.env.company.currency_id._convert(product['lst_price'], config.currency_id, self.env.company, fields.Date.today())
+                product['standard_price'] = self.env.company.currency_id._convert(product['standard_price'], config.currency_id, self.env.company, fields.Date.today())
+        return super()._post_read_pos_data(data)
+>>>>>>> 6f484548cbf99ed3fa63e9854e1c68727ae3768d
 
     def _can_return_content(self, field_name=None, access_token=None):
         if field_name == "image_128" and self.sudo().available_in_pos:
