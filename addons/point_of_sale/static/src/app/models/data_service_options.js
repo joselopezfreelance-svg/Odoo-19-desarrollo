@@ -5,22 +5,50 @@ export class DataServiceOptions {
         return {
             "pos.order": {
                 key: "uuid",
-                condition: (record) => record.finalized && typeof record.id === "number",
+                condition: (record) => record.canBeRemovedFromIndexedDB,
             },
             "pos.order.line": {
                 key: "uuid",
-                condition: (record) =>
-                    record.order_id?.finalized && typeof record.order_id.id === "number",
+                condition: (record) => record.order_id?.canBeRemovedFromIndexedDB,
             },
             "pos.payment": {
                 key: "uuid",
-                condition: (record) =>
-                    record.pos_order_id?.finalized && typeof record.pos_order_id.id === "number",
+                condition: (record) => record.pos_order_id?.canBeRemovedFromIndexedDB,
             },
+<<<<<<< 4490242c2999f9324038b3acbe5a235e75e1854c
+||||||| a03fb90069c5a51340c81626cc90dbea22ca45bb
+            "pos.pack.operation.lot": {
+                key: "id",
+                condition: (record) =>
+                    record.pos_order_line_id?.order_id?.finalized &&
+                    typeof record.pos_order_line_id.order_id.id === "number",
+            },
+=======
+            "pos.pack.operation.lot": {
+                key: "id",
+                condition: (record) =>
+                    record.pos_order_line_id?.order_id?.canBeRemovedFromIndexedDB,
+            },
+>>>>>>> 039f19b8aafa389509296a763947b579e4c07bc5
             "product.attribute.custom.value": {
                 key: "id",
                 condition: (record) =>
+<<<<<<< 4490242c2999f9324038b3acbe5a235e75e1854c
                     record.order_id?.finalized && typeof record.order_id.id === "number",
+||||||| a03fb90069c5a51340c81626cc90dbea22ca45bb
+                    record.models["pos.order.line"].find((l) => {
+                        const customAttrIds = l.custom_attribute_value_ids.map((v) => v.id);
+                        return customAttrIds.includes(record.id);
+                    }),
+=======
+                    record.models["pos.order.line"].find((l) => {
+                        const customAttrIds = l.custom_attribute_value_ids.map((v) => v.id);
+                        return customAttrIds.includes(record.id);
+                    }),
+                getRecordsBasedOnLines: (orderlines) => {
+                    return orderlines.flatMap((line) => line.custom_attribute_value_ids);
+                },
+>>>>>>> 039f19b8aafa389509296a763947b579e4c07bc5
             },
         };
     }
