@@ -86,8 +86,16 @@ class AccountMove(models.Model):
                     ): {
                         "balance": -sum(term_lines.mapped("balance")),
                         "amount_currency": -sum(term_lines.mapped("amount_currency")),
+<<<<<<< 1f22709ba0e1015aa22ef055c5d74f625461a8c0
                         "name": "",
                         "account_id": move.expense_ids._get_expense_account_destination(),
+||||||| 3f4e45ecaca46a98c904536658728a1f1571bdbd
+                        "name": "",
+                        "account_id": move.expense_sheet_id._get_expense_account_destination(),
+=======
+                        "name": move.payment_reference or "",
+                        "account_id": move.expense_sheet_id._get_expense_account_destination(),
+>>>>>>> f7c1fb3fefd14fab7ff48fc1f4d731c044ffb894
                     }
                 }
 
