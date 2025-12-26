@@ -173,7 +173,7 @@ class WebsiteForm(http.Controller):
             'meta': '',         # Add metadata if enabled
         }
 
-        authorized_fields = model_sudo.with_user(SUPERUSER_ID)._get_form_writable_fields(values)
+        authorized_fields = model_sudo.with_user(SUPERUSER_ID)._get_form_writable_fields()
         error_fields = []
         custom_fields = []
 
