@@ -145,6 +145,7 @@ patch(PosStore.prototype, {
 
             const converted_line = converted_lines.find((l) => l.id === line.id);
             if (
+                newLine.getProduct().tracking &&
                 newLine.getProduct().tracking !== "none" &&
                 (this.pickingType.use_create_lots || this.pickingType.use_existing_lots) &&
                 converted_line.lot_names.length > 0

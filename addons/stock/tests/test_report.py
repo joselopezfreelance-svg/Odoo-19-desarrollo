@@ -34,7 +34,10 @@ class TestReportsCommon(TransactionCase):
         })
 
         product_form = Form(cls.env['product.product'])
-        product_form.is_storable = True
+        if cls.env.user.has_group('stock.group_production_lot'):
+            product_form.tracking = 'none'
+        else:
+            product_form.is_storable = True
         product_form.name = 'Product'
         product_form.categ_id = cls.env.ref('product.product_category_goods')
         cls.product = product_form.save()

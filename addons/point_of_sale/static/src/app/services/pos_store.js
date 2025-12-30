@@ -1623,7 +1623,10 @@ export class PosStore extends WithLazyGetterTrap {
 
         if (
             currentOrder.lines.some(
-                (line) => line.getProduct().tracking !== "none" && !line.hasValidProductLot()
+                (line) =>
+                    line.getProduct().tracking &&
+                    line.getProduct().tracking !== "none" &&
+                    !line.hasValidProductLot()
             ) &&
             (this.pickingType.use_create_lots || this.pickingType.use_existing_lots)
         ) {

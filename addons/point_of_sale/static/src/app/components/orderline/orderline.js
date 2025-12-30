@@ -139,7 +139,10 @@ export class Orderline extends Component {
             productImage: this.props.showImage && imageUrl,
             taxGroup: this.props.showTaxGroup && taxGroup,
             price: !basic && !line.combo_parent_id && this.line.currencyDisplayPrice,
-            lotLines: line.product_id.tracking !== "none" && (line.packLotLines || []),
+            lotLines:
+                line.product_id.tracking &&
+                line.product_id.tracking !== "none" &&
+                (line.packLotLines || []),
         };
     }
 }

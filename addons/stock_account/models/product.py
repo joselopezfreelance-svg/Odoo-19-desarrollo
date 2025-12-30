@@ -51,7 +51,7 @@ class ProductTemplate(models.Model):
     @api.depends('tracking')
     def _compute_lot_valuated(self):
         for product in self:
-            if product.tracking == 'none':
+            if product.tracking == 'none' or not product.tracking:
                 product.lot_valuated = False
 
     @api.depends_context('company')
