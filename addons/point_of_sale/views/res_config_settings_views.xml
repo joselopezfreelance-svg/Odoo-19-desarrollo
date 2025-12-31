@@ -85,7 +85,7 @@
                                     </div>
                                 </setting>
                                 <setting string="Automatically validate order" help="Automatically validates orders paid with a payment terminal.">
-                                    <field name="pos_auto_validate_terminal_payment"/>
+                                    <field name="pos_auto_validate_electronic_payment"/>
                                 </setting>
                                 <setting string="Cash Rounding" invisible="use_kiosk_mode" documentation="/applications/sales/point_of_sale/pricing/cash_rounding.html" help="Define the smallest coinage of the currency used to pay by cash">
                                     <field name="pos_cash_rounding" readonly="pos_has_active_session"/>

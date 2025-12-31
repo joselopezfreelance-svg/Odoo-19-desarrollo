@@ -113,7 +113,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
     def test_kid_not_found_returns_403(self):
         """Unknown kid returns 403."""
         # Return JWKS with different kid
-        other_private, other_public = self.utils.generate_ec_keypair()
+        _other_private, other_public = self.utils.generate_ec_keypair()
         other_jwk = self.utils.create_jwk(other_public, "other-kid")
 
         payload = {"paymentId": self.test_payconiq_id, "status": "SUCCEEDED"}
@@ -126,7 +126,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
     def test_wrong_key_returns_403(self):
         """Signature with wrong key returns 403."""
         # Create a different key pair for JWKS
-        other_private, other_public = self.utils.generate_ec_keypair()
+        _other_private, other_public = self.utils.generate_ec_keypair()
         wrong_jwk = self.utils.create_jwk(other_public, self.kid)
 
         payload = {"paymentId": self.test_payconiq_id, "status": "SUCCEEDED"}
@@ -296,7 +296,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
     def test_fetches_jwks_when_kid_not_in_cache(self):
         """Fetches fresh JWKS when kid not found in cache."""
         # Cache with different kid
-        other_private, other_public = self.utils.generate_ec_keypair()
+        _other_private, other_public = self.utils.generate_ec_keypair()
         other_jwk = self.utils.create_jwk(other_public, "other-kid")
         self._set_jwk_cache([other_jwk])
 
@@ -368,7 +368,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
             return None
         return json.loads(cache_param)
 
-    def _call_webhook(self, payload: dict, signature: str = None, jwks: list = None):
+    def _call_webhook(self, payload: dict, signature: str, jwks: list):
         """Call webhook endpoint with payload and signature."""
         payload_bytes = json.dumps(payload).encode()
         signature = signature or self._create_jws(payload_bytes)

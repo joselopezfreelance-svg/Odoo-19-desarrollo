@@ -10,12 +10,10 @@ class PosPaymentMethod(models.Model):
             order.action_pos_order_paid()
             order._send_payment_result("Success")
             return True
-        else:
-            return False
+        return False
 
     @api.model
     def _load_pos_self_data_domain(self, data, config):
         if config.self_ordering_mode == 'kiosk':
             return [('payment_provider', '!=', False), ('id', 'in', config.payment_method_ids.ids)]
-        else:
-            return [('id', '=', False)]
+        return [('id', '=', False)]

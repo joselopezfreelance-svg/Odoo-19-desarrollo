@@ -1,7 +1,6 @@
 import { patch } from "@web/core/utils/patch";
 import { _t } from "@web/core/l10n/translation";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
-import { formatCurrency } from "@web/core/currency";
 
 patch(PosStore.prototype, {
     async setup() {
@@ -18,25 +17,31 @@ patch(PosStore.prototype, {
         if (!paymentLine) {
             return;
         }
+        const order = paymentLine.pos_order_id;
 
         // refresh payment line to get the latest data
         await this.data.read("pos.payment", [paymentLine.id]);
 
-        if (paymentLine.pos_order_id !== this.getOrder()) {
+        if (order !== this.getOrder()) {
+            if (payconiq_status === "SUCCEEDED") {
+                const orderName =
+                    order.floating_order_name || order.tracking_number || order.pos_reference;
+                const message = order.toBeValidate()
+                    ? `The order ${orderName} has been fully paid.\nYou just need to validate it.`
+                    : `The order ${orderName} has been partially paid.`;
+                this.notification.add(message, { type: "success" });
+            }
             return;
         }
 
         const closeQrCode = () => {
             this.closeQrCode();
-            paymentLine.closeQRCustomerDisplay();
+            paymentLine.updateCustomerDisplayQrCode(null);
         };
 
         if (payconiq_status === "SUCCEEDED") {
-            const amount = formatCurrency(paymentLine.getAmount(), this.currency.id);
-            this.notification.add(_t("Payment received: %s", amount), {
-                type: "success",
-            });
             closeQrCode();
+            await this.autoValidateOrder({ order });
         } else if (
             ["AUTHORIZATION_FAILED", "FAILED", "EXPIRED", "CANCELLED"].includes(payconiq_status)
         ) {
@@ -54,5 +59,16 @@ patch(PosStore.prototype, {
             return _t("Payment cancelled");
         }
         return _t("Payment failed");
+    },
+
+    canSendPaymentRequest({ paymentMethod, paymentline }) {
+        paymentMethod = paymentMethod || paymentline.payment_method_id;
+        if (
+            paymentMethod.payment_provider === "payconiq" &&
+            paymentMethod.payconiq_usage === "display"
+        ) {
+            return { status: true, message: "" };
+        }
+        return super.canSendPaymentRequest(...arguments);
     },
 });

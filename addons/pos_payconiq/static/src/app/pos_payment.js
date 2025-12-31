@@ -3,17 +3,25 @@ import { PosPayment } from "@point_of_sale/app/models/pos_payment";
 
 patch(PosPayment.prototype, {
     handlePaymentResponse(isPaymentSuccessful) {
-        if (!this.isPayconiq) {
+        if (this.payment_provider !== "payconiq") {
             return super.handlePaymentResponse(...arguments);
         }
 
-        if (!isPaymentSuccessful) {
+        if (isPaymentSuccessful) {
+            this.setPaymentStatus("waitingCustomerAction");
+            if (this.payment_method_id.payconiq_usage === "display") {
+                this.updateCustomerDisplayQrCode(this.qr_code);
+            }
+        } else {
             this.setPaymentStatus("retry");
         }
         return false;
     },
 
-    get isPayconiq() {
-        return this.payment_provider === "payconiq";
+    handlePaymentCancelResponse(isCancelSuccessful) {
+        if (isCancelSuccessful) {
+            this.updateCustomerDisplayQrCode(null);
+        }
+        return super.handlePaymentCancelResponse(...arguments);
     },
 });

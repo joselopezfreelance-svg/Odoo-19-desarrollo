@@ -94,6 +94,7 @@ describe("initHardware", () => {
         const store = await setupSelfPosEnv();
         const models = store.models;
         const mockTerminalMethod = models["pos.payment.method"].create({
+            payment_method_type: "terminal",
             payment_provider: "mock_terminal",
         });
         class MockTerminal {}

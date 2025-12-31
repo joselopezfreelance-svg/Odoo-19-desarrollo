@@ -1,32 +1,37 @@
 import { patch } from "@web/core/utils/patch";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
-
-const NOT_IN_PROGRESS_STATUS = new Set(["pending", "retry", "done", "reversed"]);
+import { _t } from "@web/core/l10n/translation";
 
 patch(PosOrder.prototype, {
-    canSendPaymentline(paymentMethod) {
-        const result = super.canSendPaymentline(...arguments);
-        if (!result) {
-            return result;
+    canSendPaymentRequest({ paymentMethod, paymentline }) {
+        paymentMethod = paymentMethod || paymentline.payment_method_id;
+        if (paymentMethod.payment_provider !== "payconiq") {
+            return super.canSendPaymentRequest(...arguments);
         }
 
-        if (
-            paymentMethod.payment_provider === "payconiq" &&
-            paymentMethod.payconiq_usage === "sticker" &&
-            this.payment_ids.length
-        ) {
-            const hasInProgressPayment = this.payment_ids.some(
-                (p) =>
-                    p.payment_method_id.id === paymentMethod.id &&
-                    p.payment_status &&
-                    !NOT_IN_PROGRESS_STATUS.has(p.payment_status)
+        // Display
+        if (paymentMethod.payconiq_usage === "display") {
+            return { status: true, message: "" };
+        }
+
+        // Sticker
+        if (paymentMethod.payconiq_usage === "sticker") {
+            const hasProcessingPaymentSameSticker = this.payment_ids.some(
+                (pl) =>
+                    pl.payment_method_id.id === paymentMethod.id &&
+                    pl.uuid !== paymentline?.uuid &&
+                    pl.isProcessing()
             );
-
-            if (hasInProgressPayment) {
-                return false;
+            if (hasProcessingPaymentSameSticker) {
+                return {
+                    status: false,
+                    message: _t("This sticker is already in use for another payment."),
+                };
             }
+            return { status: true, message: "" };
         }
 
-        return result;
+        // Unknown usage
+        return super.canSendPaymentRequest(...arguments);
     },
 });

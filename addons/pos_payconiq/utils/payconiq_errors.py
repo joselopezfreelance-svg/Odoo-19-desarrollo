@@ -38,15 +38,11 @@ def assert_payconiq_http_success(response, extra_errors=None):
             AccessDenied,
         ),
         404: (
-            _(
-                "Merchant profile not found on Payconiq. Please check your Payment Profile ID."
-            ),
+            _("Merchant profile not found on Payconiq. Please check your Payment Profile ID."),
             UserError,
         ),
         422: (
-            _(
-                "Unable to process the request. Please verify your configuration or try again later."
-            ),
+            _("Unable to process the request. Please verify your configuration or try again later."),
             ValidationError,
         ),
         429: (
@@ -85,11 +81,7 @@ def assert_payconiq_http_success(response, extra_errors=None):
             raise exception_class(exception_msg)
 
         except JSONDecodeError:
-            _logger.warning(
-                "Payconiq returned non-parsable response: %s", response.text
-            )
-            raise ValidationError(
-                _("The response from Payconiq could not be processed.")
-            )
+            _logger.warning("Payconiq returned non-parsable response: %s", response.text)
+            raise ValidationError(_("The response from Payconiq could not be processed."))
 
     response.raise_for_status()

@@ -464,7 +464,7 @@ export class PosStore extends WithLazyGetterTrap {
             const PaymentInterface = registry
                 .category("pos_payment_providers")
                 .get(pm.payment_provider, null);
-            pm.payment_interface = PaymentInterface ? new PaymentInterface(this, pm) : false;
+            pm.payment_interface = PaymentInterface ? new PaymentInterface(this, pm) : null;
         }
 
         // Create preparation/kitchen printers
@@ -1787,8 +1787,17 @@ export class PosStore extends WithLazyGetterTrap {
             }
         }
     }
-    canSendPaymentline(paymentMethod) {
-        return this.getOpenOrders().every((o) => o.canSendPaymentline(paymentMethod));
+
+    canSendPaymentRequest({ paymentMethod, paymentline }) {
+        const crossOrders = this.getOpenOrders().filter((o) => o.payment_ids.length);
+        for (const order of crossOrders) {
+            const result = order.canSendPaymentRequest({ paymentMethod, paymentline });
+            if (!result.status) {
+                return result;
+            }
+        }
+
+        return { status: true, message: "" };
     }
 
     get linesToRefund() {
@@ -2618,26 +2627,22 @@ export class PosStore extends WithLazyGetterTrap {
                 return false;
             }
         }
-        payment.qrPaymentData = {
-            amount: this.env.utils.formatCurrency(payment.amount),
-            qrCode: qr,
-            paymentMethod: payment.payment_method_id,
-        };
+        payment.updateCustomerDisplayQrCode(qr);
         return await ask(
             this.env.services.dialog,
-            { ...payment.qrPaymentData, line: payment },
+            { ...payment.qrPaymentData, line: payment, paymentMethod: payment.payment_method_id },
             {},
             QRPopup
         ).then((result) => {
-            payment.qrPaymentData = null;
+            payment.updateCustomerDisplayQrCode(null);
             return result;
         });
     }
 
-    displayQrCode({ qrCode, paymentLine }) {
+    displayQrCode(paymentline) {
         this.qrCodeCloser = this.dialog.add(QRPopup, {
-            qrCode,
-            amount: this.env.utils.formatCurrency(paymentLine.amount),
+            qrCode: paymentline.qr_code,
+            amount: this.env.utils.formatCurrency(paymentline.amount),
             close: () => {},
             cancelLabel: _t("Close"),
         });
@@ -2869,6 +2874,44 @@ export class PosStore extends WithLazyGetterTrap {
         return (
             (await this.data.orm.searchCount("pos.session", [["id", "=", this.session.id]])) === 0
         );
+    }
+
+    // -------- Order Validation -------- //
+    getValidationOrderOptions({ order = this.getOrder() } = {}) {
+        const opts = { pos: this, orderUuid: order.uuid };
+
+        // Fast payment should be applied in the following cases:
+        // 1. When there are no existing payment lines, but a payment method is configured.
+        // 2. When the customer's due has been settled (i.e., a negative payment entry exists).
+        //    In this case, the negative payment line is present in `paymentLines` but not shown in the UI,
+        //    so `fastPayment` should still be triggered by passing `opts`.
+        const paymentLines = order.payment_ids;
+        if (
+            !paymentLines.length ||
+            (!order.is_refund &&
+                paymentLines.length === 1 &&
+                this.currency.isNegative(paymentLines[0].amount))
+        ) {
+            opts.fastPaymentMethod = this.config.payment_method_ids[0];
+        }
+        return opts;
+    }
+
+    async validateOrder({ order = this.getOrder(), isForceValidate = false } = {}) {
+        const validationOptions = this.getValidationOrderOptions({ order });
+        const validation = new OrderPaymentValidation(validationOptions);
+        return await validation.validateOrder(isForceValidate);
+    }
+
+    async autoValidateOrder({ order = this.getOrder(), isForceValidate } = {}) {
+        if (
+            order.toBeValidate() &&
+            this.config.auto_validate_electronic_payment &&
+            !order.isRefundInProcess()
+        ) {
+            return await this.validateOrder({ order, isForceValidate });
+        }
+        return true;
     }
 
     async validateOrderFast(paymentMethod) {

@@ -25,7 +25,11 @@ patch(PaymentScreenPaymentLines.prototype, {
         const state = super.getPaymentActionState(line);
 
         // Replace "reverse" by "adjust_amount"
-        if (state.id === "done") {
+        if (
+            state.id === "done" &&
+            line.canBeAdjusted() &&
+            line.pos_order_id.amountPaid < line.pos_order_id.priceIncl
+        ) {
             state.actions = state.actions.filter((action) => action.id !== "done_reverse");
             state.actions.push({
                 id: "done_adjust_amount",
@@ -33,10 +37,7 @@ patch(PaymentScreenPaymentLines.prototype, {
                 title: _t("Adjust Amount"),
                 action: () => this.props.sendPaymentAdjust(line),
                 classes: "send_adjust_amount",
-                severity: "info",
-                show:
-                    line.canBeAdjusted() &&
-                    line.pos_order_id.amountPaid < line.pos_order_id.priceIncl,
+                severity: "warning",
             });
         }
 

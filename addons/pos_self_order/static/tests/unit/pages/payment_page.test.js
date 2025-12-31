@@ -28,13 +28,16 @@ const setupPaymentPage = async () => {
     const store = await setupSelfPosEnv();
 
     const nonPaymentTerminal = store.models["pos.payment.method"].create({
+        payment_method_type: false,
         payment_provider: null,
     });
     const paymentTerminal = store.models["pos.payment.method"].create({
+        payment_method_type: "terminal",
         payment_provider: "mock_terminal",
     });
     paymentTerminal.payment_interface = new MockPaymentInterface();
     const paymentTerminalWithError = store.models["pos.payment.method"].create({
+        payment_method_type: "terminal",
         payment_provider: "mock_terminal",
     });
     paymentTerminalWithError.payment_interface = new MockPaymentInterfaceWithError();

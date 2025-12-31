@@ -13,21 +13,13 @@ class AccountJournal(models.Model):
         Ensure that journals linked to Payconiq payment methods use supported currencies.
         """
         for record in self:
-            # Skip validation if the currency is supported by Payconiq
+            # Currency already supported by Payconiq
             journal_currency = record.currency_id or record.company_id.currency_id
             if journal_currency.name in const.SUPPORTED_CURRENCIES:
                 continue
 
             # If unsupported, check if this journal is used by any Payconiq payment method
-            is_used_with_payconiq = record.env["pos.payment.method"].search_count(
-                [
-                    ("journal_id", "=", record.id),
-                    ("payment_provider", "=", "payconiq"),
-                ],
-                limit=1,
-            )
-
-            if is_used_with_payconiq:
+            if any(pm.payment_provider == "payconiq" for pm in record.pos_payment_method_ids):
                 raise ValidationError(
                     self.env._(
                         "The journal '%(journal)s' is linked to a Payconiq payment method, which only supports the following currencies: %(currencies)s.\n"

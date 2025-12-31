@@ -6,6 +6,6 @@ patch(PosStore.prototype, {
     async showQR(payment) {
         // Add context to signal backend it's coming from PoS
         user.updateContext({ qris_model: "pos.order", qris_model_id: payment.pos_order_id.uuid });
-        return super.showQR(payment);
+        return await super.showQR(payment);
     },
 });

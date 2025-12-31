@@ -14,6 +14,25 @@ export class PosPayment extends Base {
         this.canBeReversed = false;
     }
 
+    initState() {
+        super.initState();
+        this.uiState = { qrCode: null };
+    }
+
+    get qrPaymentData() {
+        return this.uiState.qrCode
+            ? {
+                  qrCode: this.uiState.qrCode,
+                  name: this.payment_method_id.name,
+                  amount: formatCurrency(this.getAmount(), this.pos_order_id.currency),
+              }
+            : null;
+    }
+
+    updateCustomerDisplayQrCode(qrCode) {
+        this.uiState.qrCode = qrCode;
+    }
+
     /**
      * Use camelCase naming for consistency with other models
      */
@@ -73,6 +92,21 @@ export class PosPayment extends Base {
         return status ? status === "done" || status === "reversed" : true;
     }
 
+    isProcessing() {
+        const status = this.getPaymentStatus();
+        return status
+            ? [
+                  "waiting",
+                  "waitingCancel",
+                  "waitingCustomerAction",
+                  "identified",
+                  "reversing",
+                  "force_done",
+                  "waitingCapture",
+              ].includes(status)
+            : false;
+    }
+
     setCashierReceipt(value) {
         this.cashier_receipt = value;
     }
@@ -90,8 +124,13 @@ export class PosPayment extends Base {
         if (this.useTerminal) {
             this.setPaymentStatus("waiting");
         }
-        const success = await this.payment_interface.sendPaymentRequest(this.uuid);
-        return this.handlePaymentResponse(success);
+        try {
+            const success = await this.payment_interface.sendPaymentRequest(this.uuid);
+            return this.handlePaymentResponse(success);
+        } catch (error) {
+            this.handlePaymentResponse(false);
+            throw error;
+        }
     }
 
     handlePaymentResponse(isPaymentSuccessful) {
@@ -121,7 +160,9 @@ export class PosPayment extends Base {
 
     // ----- Payment Reversal -----
     async reversePayment() {
-        this.setPaymentStatus("reversing");
+        if (this.useTerminal) {
+            this.setPaymentStatus("reversing");
+        }
         const isReversalSuccessful = await this.payment_interface.sendPaymentReversal(this.uuid);
         return this.handlePaymentReversalResponse(isReversalSuccessful);
     }
@@ -136,20 +177,6 @@ export class PosPayment extends Base {
         }
 
         return isReversalSuccessful;
-    }
-
-    // ----- Customer Display QR Code -----
-    sendQRToCustomerDisplay(qrCode) {
-        if (qrCode) {
-            this.qrPaymentData = {
-                qrCode: qrCode,
-                name: this.payment_method_id.name,
-                amount: formatCurrency(this.getAmount(), this.pos_order_id.currency),
-            };
-        }
-    }
-    closeQRCustomerDisplay() {
-        this.qrPaymentData = null;
     }
 
     /**

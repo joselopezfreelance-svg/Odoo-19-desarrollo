@@ -13,16 +13,9 @@ export class PaymentPayconiq extends PaymentInterface {
         const order = this.pos.getOrder();
         const line = order.getPaymentlineByUuid(uuid);
 
-        if (!this.pos.canSendPaymentline(line.payment_method_id)) {
-            this.dialog.add(AlertDialog, {
-                title: _t("Oh snap !"),
-                body: _t("This sticker is already in use for another payment."),
-            });
-            return false;
-        }
-
-        line.setPaymentStatus("waiting");
         await this.pos.syncAllOrders({ orders: [order] });
+        line.setPaymentStatus("waiting");
+
         const description = _t(
             "Payment at %s\nPOS %s",
             this.pos.company.name,
@@ -40,14 +33,13 @@ export class PaymentPayconiq extends PaymentInterface {
                 shopName: this.pos.config.name,
                 paymentMethodId: line.payment_method_id.id,
                 description: description,
-                is_sticker: line.payment_method_id.payconiq_usage === "sticker",
+                usage: line.payment_method_id.payconiq_usage,
             }
         );
 
         if (line.payment_method_id.payconiq_usage === "display") {
-            line.sendQRToCustomerDisplay(line.payconiq_qr_code_url);
+            this.pos.displayQrCode(line);
         }
-        this.pos.displayQrCode({ qrCode: line.payconiq_qr_code_url, paymentLine: line });
         return true;
     }
 
@@ -86,7 +78,7 @@ export class PaymentPayconiq extends PaymentInterface {
 
         // Payment not yet initiated
         try {
-            await this.orm.call(
+            await this.pos.data.callRelated(
                 "pos.payment.method",
                 "cancel_payconiq_payment",
                 [line.payment_method_id.id],

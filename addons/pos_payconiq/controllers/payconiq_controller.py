@@ -41,11 +41,8 @@ class PayconiqController(http.Controller):
         payconiq_payment_id = data.get("paymentId")
 
         pos_payment = None
-
         if payconiq_payment_id:
-            pos_payment = (
-                self.env["pos.payment"].sudo().search([("payconiq_id", "=", payconiq_payment_id)], limit=1)
-            )
+            pos_payment = self.env["pos.payment"].sudo().search([("payconiq_id", "=", payconiq_payment_id)], limit=1)
 
         if not pos_payment or not pos_payment.exists():
             _logger.warning("Payconiq payment with ID %s not found.", payconiq_payment_id)
@@ -62,10 +59,10 @@ class PayconiqController(http.Controller):
                 pos_payment.payment_status = "identified"
             elif payconiq_status == "SUCCEEDED":
                 pos_payment.payment_status = "done"
-                pos_payment.payconiq_qr_code_url = None
+                pos_payment.qr_code = None
             elif payconiq_status in ("AUTHORIZATION_FAILED", "FAILED", "EXPIRED", "CANCELLED"):
-                pos_payment.payconiq_qr_code_url = None
                 pos_payment.payment_status = "retry"
+                pos_payment.qr_code = None
 
             pos_order = pos_payment.pos_order_id
             pos_order.config_id._notify(
@@ -253,9 +250,9 @@ class PayconiqController(http.Controller):
 
         # Use cached JWKS if valid
         if (
-                cache_jwks
-                and cache_timestamp
-                and (now - cache_timestamp) < timedelta(hours=const.JWKS_TTL)
+            cache_jwks
+            and cache_timestamp
+            and (now - cache_timestamp) < timedelta(hours=const.JWKS_TTL)
         ):
             jwks = cache_jwks
         else:

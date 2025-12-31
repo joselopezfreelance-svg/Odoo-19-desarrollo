@@ -8,18 +8,40 @@ from odoo.addons.pos_payconiq.tests.payconiq_setup import TestPayconiq
 
 @tagged("post_install", "-at_install")
 class TestPayconiqModels(TestPayconiq):
-    def test_payconiq_supported_currency(self):
-        # 1. Journal with unsupported currency → should raise error
+    def test_payconiq_journal_supported_currency(self):
+        ### Company EUR ###
+        # EUR --> USD
+        with self.assertRaises(ValidationError):
+            self.payconiq_journal.currency_id = self.usd_currency
+        # EUR -> False
+        self.payconiq_journal.currency_id = False
+        # False -> USD
+        with self.assertRaises(ValidationError):
+            self.payconiq_journal.currency_id = self.usd_currency
+        # False -> EUR
+        self.payconiq_journal.currency_id = self.eur_currency
+
+        ### Company USD ###
+        self.company.currency_id = self.usd_currency
+        # EUR --> False
+        with self.assertRaises(ValidationError):
+            self.payconiq_journal.currency_id = False
+        # EUR --> USD
         with self.assertRaises(ValidationError):
             self.payconiq_journal.currency_id = self.usd_currency
 
-        # 2. Journal with no currency + unsupported company currency → should raise error
+    def test_payconiq_company_supported_currency(self):
+        ### Journal EUR ###
+        # EUR --> USD
+        self.company.currency_id = self.usd_currency
+        # USD --> EUR
+        self.company.currency_id = self.eur_currency
+
+        ### Journal False ###
         self.payconiq_journal.currency_id = False
+        # EUR --> USD
         with self.assertRaises(ValidationError):
             self.company.currency_id = self.usd_currency
-
-        # 3. Journal with supported currency → should pass
-        self.payconiq_journal.currency_id = self.eur_currency
 
     def test_payconiq_one_sticker_per_pos_config(self):
         test_config = self.env["pos.config"].create(
