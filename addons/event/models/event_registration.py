@@ -39,7 +39,7 @@ class EventRegistration(models.Model):
     @api.model
     def _default_remaining_entries(self):
         if def_event_id := self.env.context.get('default_event_id'):
-            return (self.env['event.event'].browse(def_event_id).event_ticket_ids[0].entry_limit if self.env['event.event'].browse(def_event_id).event_ticket_ids else 1)
+            return (self.env['event.event'].browse(def_event_id).event_ticket_ids[0].entry_limit if self.env['event.event'].browse(def_event_id).event_ticket_ids else 0)
         elif self.event_ticket_id:
             return self.event_ticket_id.entry_limit
         elif self.remaining_entries == 0:
@@ -315,8 +315,11 @@ class EventRegistration(models.Model):
         to_confirm = (self.filtered(lambda registration: registration.state in {'draft', 'cancel'})
                       if confirming else None)
 
-        if vals.get('remaining_entries', 1) < 0:
-            vals.update({'remaining_entries': 0})
+        for record in self:
+            if vals.get('remaining_entries', 1) < 0:
+                vals.update({'remaining_entries': 0})
+            elif vals.get('remaining_entries', 1) > 0 and record.state == 'done':
+                vals.update({'state': 'open'})
 
         ret = super().write(vals)
         if confirming:
@@ -346,21 +349,24 @@ class EventRegistration(models.Model):
 
     def cancel_last_attendance(self):
         for record in self:
-            changes = {'attendances_ids': [(2, self.attendances_ids[-1].id)], 'attendance_last_lines_amount': self.attendance_last_lines_amount - 1}
+            changes = {'attendances_ids': [(2, self.attendances_ids[-1].id)], 'attendance_last_lines_amount': record.attendance_last_lines_amount - 1}
             if record.ticket_entry_limit:
-                changes['remaining_entries'] = self.remaining_entries + 1
+                changes['remaining_entries'] = record.remaining_entries + 1
             record.write(changes)
 
     def action_attend_event(self):
         for record in self:
-            self.env['event.registration.attendance'].create({
-                'registration_id': record.id,
-                'attendance_date': datetime.today(),
-            })
-            record.attendance_last_lines_amount = len(record.attendances_ids)
-            if record.ticket_entry_limit:
-                record.remaining_entries -= 1 if record.remaining_entries > 0 else 0
-                if record.remaining_entries < 1:
+            if record.remaining_entries > 0:
+                self.env['event.registration.attendance'].create({
+                    'registration_id': record.id,
+                    'attendance_date': datetime.today(),
+                })
+                record.attendance_last_lines_amount = len(record.attendances_ids)
+                if record.ticket_entry_limit:
+                    record.remaining_entries -= 1
+                    if record.remaining_entries < 1:
+                        record.action_set_done()
+                else:
                     record.action_set_done()
             else:
                 record.action_set_done()
@@ -519,5 +525,6 @@ class EventRegistration(models.Model):
             'badge_format': self.event_id.badge_format,
             'date_closed_formatted': format_date(env=self.env, value=self.date_closed, date_format='short') if self.date_closed else False,
             'is_date_closed_today': is_date_closed_today,
-            'remaining_entries': self.remaining_entries,
+            'remaining_entries': max(0, self.remaining_entries - 1),
+            'ticket_entry_limit': self.ticket_entry_limit,
         }
