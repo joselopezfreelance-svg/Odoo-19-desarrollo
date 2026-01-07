@@ -25,7 +25,7 @@ patch(PosOrder.prototype, {
             if (hasProcessingPaymentSameSticker) {
                 return {
                     status: false,
-                    message: _t("This sticker is already in use for another payment."),
+                    message: _t("This sticker is already processing another payment."),
                 };
             }
             return { status: true, message: "" };

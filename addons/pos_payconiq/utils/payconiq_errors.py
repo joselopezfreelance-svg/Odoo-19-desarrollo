@@ -65,23 +65,21 @@ def assert_payconiq_http_success(response, extra_errors=None):
         error_message, exception_class = errors[response.status_code]
         try:
             error_data = response.json()
-            code = error_data.get("code", "")
-            msg = error_data.get("message", "")
-
-            log_msg = f"Payconiq: status_code:{response.status_code}: "
-            if code:
-                log_msg += f"code:{code} "
-            log_msg += f"{msg or error_message}"
-            _logger.error(log_msg)
-
-            exception_msg = f"{error_message} (ERR: {response.status_code}"
-            if code:
-                exception_msg += f" - {code}"
-            exception_msg += ")"
-            raise exception_class(exception_msg)
-
         except JSONDecodeError:
-            _logger.warning("Payconiq returned non-parsable response: %s", response.text)
-            raise ValidationError(_("The response from Payconiq could not be processed."))
+            error_data = {}
+        code = error_data.get("code", "")
+        msg = error_data.get("message", "")
+
+        log_msg = f"Payconiq: status_code:{response.status_code}: "
+        if code:
+            log_msg += f"code:{code} "
+        log_msg += f"{msg or error_message}"
+        _logger.error(log_msg)
+
+        exception_msg = f"{error_message} (ERR: {response.status_code}"
+        if code:
+            exception_msg += f" - {code}"
+        exception_msg += ")"
+        raise exception_class(exception_msg)
 
     response.raise_for_status()

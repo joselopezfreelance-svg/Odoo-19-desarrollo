@@ -1,6 +1,6 @@
 import base64
 import json
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from cryptography.hazmat.backends import default_backend
@@ -9,15 +9,16 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from requests import Response
 
-from odoo.addons.point_of_sale.tests.common import CommonPosTest
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
-from odoo.addons.pos_payconiq import const
 from odoo.tests.common import tagged
 from odoo.tools import mute_logger
 
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
+from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.pos_payconiq import const
+
 
 @tagged("post_install", "-at_install")
-class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
+class TestSignature(CommonPosTest, TestPointOfSaleHttpCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -35,9 +36,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
     def setUp(self):
         super().setUp()
         # Clear JWK cache before each test
-        self.env["ir.config_parameter"].sudo().set_str(
-            "pos_payconiq.jwk_cache", None
-        )
+        self.env["ir.config_parameter"].sudo().set_str("pos_payconiq.jwk_cache", None)
 
         self.payconiq_payment_method = self.env['pos.payment.method'].create({
             'name': 'Payconiq',
@@ -358,7 +357,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
             "jwks": jwks,
         }
         self.env["ir.config_parameter"].sudo().set_str(
-            "pos_payconiq.jwk_cache", json.dumps(cache)
+            "pos_payconiq.jwk_cache", json.dumps(cache),
         )
 
     def _get_jwk_cache(self):
@@ -368,7 +367,7 @@ class TestPayconiqSignature(CommonPosTest, TestPointOfSaleHttpCommon):
             return None
         return json.loads(cache_param)
 
-    def _call_webhook(self, payload: dict, signature: str, jwks: list):
+    def _call_webhook(self, payload: dict, signature: str | None = None, jwks: list | None = None):
         """Call webhook endpoint with payload and signature."""
         payload_bytes = json.dumps(payload).encode()
         signature = signature or self._create_jws(payload_bytes)
@@ -421,7 +420,7 @@ class PayconiqTestUtils:
     def sign_jws(cls, private_key, protected_header: dict, payload: bytes) -> str:
         """Create detached JWS signature (protected..signature)."""
         protected_b64 = cls.b64url_encode(
-            json.dumps(protected_header, separators=(",", ":")).encode()
+            json.dumps(protected_header, separators=(",", ":")).encode(),
         )
         payload_b64 = cls.b64url_encode(payload)
         signing_input = f"{protected_b64}.{payload_b64}".encode()

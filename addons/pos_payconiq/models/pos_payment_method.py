@@ -124,21 +124,23 @@ class PosPaymentMethod(models.Model):
             ),
         }
 
-    def cancel_payconiq_payment(self, payment_id, **kwargs):
+    def cancel_payconiq_payment(self, payment_id, force_cancel=False):
         pos_payment = self.env["pos.payment"].search([("id", "=", payment_id)], limit=1)
         if not pos_payment.exists():
             raise ValidationError(_("Payconiq payment not found."))
-        payconiq_id = pos_payment.payconiq_id
 
-        url = f"{self._get_payconiq_api_url()}/v3/payments/{payconiq_id}"
-        headers = {
-            "Authorization": f"Bearer {self.payconiq_api_key}",
-            "Content-Type": "application/json",
-        }
-        response = requests.delete(url, headers=headers, timeout=5)
-        assert_payconiq_http_success(response,
-            {422: (_("Unable to cancel payment. The payment may not be in a cancellable state."), ValidationError)},
-        )
+        payconiq_id = pos_payment.payconiq_id
+        if payconiq_id:
+            url = f"{self._get_payconiq_api_url()}/v3/payments/{payconiq_id}"
+            headers = {
+                "Authorization": f"Bearer {self.payconiq_api_key}",
+                "Content-Type": "application/json",
+            }
+            response = requests.delete(url, headers=headers, timeout=5)
+            if not force_cancel:
+                assert_payconiq_http_success(response,
+                    {422: (_("Unable to cancel payment. The payment may not be in a cancellable state."), ValidationError)},
+                )
 
         pos_payment.payconiq_id = False
         pos_payment.qr_code = False

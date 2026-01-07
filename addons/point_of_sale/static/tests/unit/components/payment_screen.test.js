@@ -29,24 +29,36 @@ test("Change always incl", async () => {
 test("showPaymentMethod", async () => {
     const store = await setupPosEnv();
     const order = await getFilledOrder(store);
-    const pm = store.models["pos.payment.method"].getFirst();
-    const comp = await mountWithCleanup(PaymentScreen, { props: { orderUuid: order.uuid } });
+    const card = store.models["pos.payment.method"].get(2);
+    const comp = await mountWithCleanup(PaymentScreen, {
+        props: { orderUuid: order.uuid },
+    });
 
+    // Cashier Minimal
     store.cashier._role = "minimal";
-    pm.type = "pay_later";
-    expect(comp.showPaymentMethod(pm)).toBe(false);
+    card.type = "pay_later";
+    expect(comp.showPaymentMethod(card)).toBe(false);
 
+    card.type = "cash";
+    expect(comp.showPaymentMethod(card)).toBe(true);
+
+    // Cashier Admin
     store.cashier._role = "admin";
-    order.is_refund = false;
-    expect(comp.showPaymentMethod(pm)).toBe(true);
+    card.type = "pay_later";
+    expect(comp.showPaymentMethod(card)).toBe(true);
 
+    card.type = "cash";
+    expect(comp.showPaymentMethod(card)).toBe(true);
+
+    // Is Refund + no payment interface
     order.is_refund = true;
-    pm.payment_interface = null;
-    expect(comp.showPaymentMethod(pm)).toBe(true);
+    expect(comp.showPaymentMethod(card)).toBe(true);
 
-    pm.payment_interface = { supports_refunds: true };
-    expect(comp.showPaymentMethod(pm)).toBe(true);
+    // Is Refund + payment interface not supporting refunds
+    card.payment_interface = { supports_refunds: false };
+    expect(comp.showPaymentMethod(card)).toBe(false);
 
-    pm.payment_interface = { supports_refunds: false };
-    expect(comp.showPaymentMethod(pm)).toBe(false);
+    // Is Refund + payment interface supporting refunds
+    card.payment_interface = { supports_refunds: true };
+    expect(comp.showPaymentMethod(card)).toBe(true);
 });

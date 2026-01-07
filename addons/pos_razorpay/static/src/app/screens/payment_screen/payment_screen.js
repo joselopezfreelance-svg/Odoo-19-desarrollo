@@ -9,7 +9,7 @@ patch(PaymentScreen.prototype, {
         onMounted(async () => {
             const pendingPaymentLine = this.currentOrder.payment_ids.find(
                 (paymentLine) =>
-                    paymentLine.payment_provider === "razorpay" &&
+                    paymentLine.payment_method_id.payment_provider === "razorpay" &&
                     !paymentLine.isDone() &&
                     paymentLine.getPaymentStatus() !== "pending"
             );
@@ -35,7 +35,7 @@ patch(PaymentScreen.prototype, {
             );
             const razorpayPaymentline = refundedOrder.payment_ids.find(
                 (pi) =>
-                    pi.payment_provider === "razorpay" &&
+                    pi.payment_method_id.payment_provider === "razorpay" &&
                     !transactionsIds.find((x) => x === pi.transaction_id)
             );
             const currentDue = this.currentOrder.remainingDue;

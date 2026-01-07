@@ -48,7 +48,7 @@ class PayconiqController(http.Controller):
             _logger.warning("Payconiq payment with ID %s not found.", payconiq_payment_id)
             return http.Response("Payment not found.", status=404)
 
-        if signature_payconiq_ppid != pos_payment.payment_method_id.payconiq_ppid:
+        if mode != "test" and signature_payconiq_ppid != pos_payment.payment_method_id.payconiq_ppid:
             _logger.warning("Payconiq profile ID mismatch")
             return http.Response(status=403)
 

@@ -1,5 +1,6 @@
 .paymentlines {
     .paymentline_status {
+        border: $border-width solid $border-color;
         background: $gray-200;
 
         opacity: 0;
@@ -14,7 +15,7 @@
         }
 
         .paymentline_status_actions {
-            > button {
+            > .paymentline_status_actions_button {
                 flex: 1 1 0 !important;
             }
         }

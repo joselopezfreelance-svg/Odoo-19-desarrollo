@@ -1788,7 +1788,7 @@ export class PosStore extends WithLazyGetterTrap {
         }
     }
 
-    canSendPaymentRequest({ paymentMethod, paymentline }) {
+    canSendPaymentRequest({ paymentMethod, paymentline } = {}) {
         const crossOrders = this.getOpenOrders().filter((o) => o.payment_ids.length);
         for (const order of crossOrders) {
             const result = order.canSendPaymentRequest({ paymentMethod, paymentline });
@@ -2640,18 +2640,23 @@ export class PosStore extends WithLazyGetterTrap {
     }
 
     displayQrCode(paymentline) {
-        this.qrCodeCloser = this.dialog.add(QRPopup, {
+        if (!paymentline.qr_code) {
+            return;
+        }
+        const closer = this.dialog.add(QRPopup, {
             qrCode: paymentline.qr_code,
             amount: this.env.utils.formatCurrency(paymentline.amount),
             close: () => {},
             cancelLabel: _t("Close"),
         });
+
+        this.qrCode = { paymentline, closer };
     }
 
     closeQrCode() {
-        if (this.qrCodeCloser) {
-            this.qrCodeCloser();
-            this.qrCodeCloser = null;
+        if (this.qrCode?.closer) {
+            this.qrCode.closer();
+            this.qrCode = null;
         }
     }
 
@@ -2877,7 +2882,8 @@ export class PosStore extends WithLazyGetterTrap {
     }
 
     // -------- Order Validation -------- //
-    getValidationOrderOptions({ order = this.getOrder() } = {}) {
+    getValidationOrderOptions(args = {}) {
+        const { order = this.getOrder() } = args;
         const opts = { pos: this, orderUuid: order.uuid };
 
         // Fast payment should be applied in the following cases:
@@ -2897,21 +2903,23 @@ export class PosStore extends WithLazyGetterTrap {
         return opts;
     }
 
-    async validateOrder({ order = this.getOrder(), isForceValidate = false } = {}) {
+    async validateOrder(args = {}) {
+        const { order = this.getOrder(), isForceValidate = false } = args;
         const validationOptions = this.getValidationOrderOptions({ order });
         const validation = new OrderPaymentValidation(validationOptions);
         return await validation.validateOrder(isForceValidate);
     }
 
-    async autoValidateOrder({ order = this.getOrder(), isForceValidate } = {}) {
+    async autoValidateOrder(args = {}) {
+        const { order = this.getOrder() } = args;
         if (
             order.toBeValidate() &&
             this.config.auto_validate_electronic_payment &&
             !order.isRefundInProcess()
         ) {
-            return await this.validateOrder({ order, isForceValidate });
+            return await this.validateOrder({ ...args, order });
         }
-        return true;
+        return false;
     }
 
     async validateOrderFast(paymentMethod) {

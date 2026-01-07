@@ -134,7 +134,6 @@ export class PaymentScreenPaymentLines extends Component {
                 title: _t("Force Done"),
                 action: () => this.props.sendForceDone(line),
                 classes: "send_force_done",
-                // ${this.ui.isSmall ? 'btn btn-outline-success m-0 p-3 w-100 mb-2' : ''}
                 severity: "warning",
             });
             state.actions.push({
@@ -143,7 +142,6 @@ export class PaymentScreenPaymentLines extends Component {
                 title: _t("Cancel Payment Request"),
                 action: () => this.props.sendPaymentCancel(line),
                 classes: "send_payment_cancel",
-                // ${this.ui.isSmall ? 'btn btn-danger w-100' : ''}
                 severity: "danger",
                 show: !isRefund,
             });

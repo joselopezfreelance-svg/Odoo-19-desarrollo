@@ -1,7 +1,7 @@
 import { _t } from "@web/core/l10n/translation";
 import { PaymentInterface } from "@point_of_sale/app/utils/payment/payment_interface";
 import { registry } from "@web/core/registry";
-import { AlertDialog, ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
 export class PaymentPayconiq extends PaymentInterface {
     setup() {
@@ -45,54 +45,56 @@ export class PaymentPayconiq extends PaymentInterface {
 
     async sendPaymentCancel(order, uuid) {
         const line = order.getPaymentlineByUuid(uuid);
+        const blockingErrorCodes = [422];
 
-        const askForceCancel = async () =>
-            new Promise((resolve) => {
+        const askForceCancel = async (errorCode) => {
+            let message = _t(
+                "The cancellation could not be performed. Are you sure you want to force the cancellation?"
+            );
+            if (errorCode === 422) {
+                message = _t(
+                    "The customer is currently completing the payment and it cannot be cancelled right now.\n" +
+                        "If you need to cancel, please ask the customer to do so on their device or force the cancellation."
+                );
+            }
+            return new Promise((resolve) => {
                 this.dialog.add(ConfirmationDialog, {
                     title: _t("Oh snap !"),
-                    body: _t(
-                        "The customer is currently completing the payment and it cannot be cancelled right now.\n" +
-                            "If you need to cancel, please ask the customer to do so on their device."
-                    ),
-                    confirmLabel: _t("Ok"),
+                    body: message,
+                    confirmLabel: _t("Close"),
                     confirm: () => resolve(false),
                     cancelLabel: _t("Force Cancel"),
                     cancel: () => resolve(true),
                     dismiss: () => resolve(false),
                 });
             });
-
-        const onCancelFailed = (msg) => {
-            this.dialog.add(AlertDialog, {
-                title: _t("Failed to cancel payment."),
-                body:
-                    msg ||
-                    _t("Something went wrong while cancelling the payment. Please try again."),
-            });
         };
 
-        // Payment already initiated
-        if (line.payment_status === "identified") {
-            return await askForceCancel();
-        }
-
-        // Payment not yet initiated
         try {
+            await this.pos.syncAllOrders({ orders: [order] });
             await this.pos.data.callRelated(
                 "pos.payment.method",
                 "cancel_payconiq_payment",
                 [line.payment_method_id.id],
                 { payment_id: line.id }
             );
+            return true;
         } catch (error) {
             const message = error.data?.message || "";
-            // Asking if force cancel if PAYMENT_NOT_PENDING
-            if (message.includes("PAYMENT_NOT_PENDING")) {
-                return await askForceCancel();
+            const errorCode = blockingErrorCodes.find((code) => message.includes(`ERR: ${code}`));
+            const forceCancel = errorCode ? await askForceCancel(errorCode) : true;
+
+            if (forceCancel) {
+                await this.pos.data.callRelated(
+                    "pos.payment.method",
+                    "cancel_payconiq_payment",
+                    [line.payment_method_id.id],
+                    { payment_id: line.id, force_cancel: forceCancel }
+                );
             }
-            onCancelFailed(message);
+
+            return forceCancel;
         }
-        return true;
     }
 }
 

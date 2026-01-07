@@ -17,48 +17,73 @@ patch(PosStore.prototype, {
         if (!paymentLine) {
             return;
         }
-        const order = paymentLine.pos_order_id;
-
         // refresh payment line to get the latest data
         await this.data.read("pos.payment", [paymentLine.id]);
 
-        if (order !== this.getOrder()) {
-            if (payconiq_status === "SUCCEEDED") {
-                const orderName =
-                    order.floating_order_name || order.tracking_number || order.pos_reference;
+        const order = paymentLine.pos_order_id;
+        const currentOrder = this.getOrder();
+        const isCurrentOrder = order === currentOrder;
+        const isCurrentPaymentLine =
+            isCurrentOrder && paymentLine.uuid === this.qrCode?.paymentline.uuid;
+
+        // --- SUCCEEDED ---
+        if (payconiq_status === "SUCCEEDED") {
+            paymentLine.updateCustomerDisplayQrCode(null);
+
+            // Other order selected
+            if (!isCurrentOrder) {
                 const message = order.toBeValidate()
-                    ? `The order ${orderName} has been fully paid.\nYou just need to validate it.`
-                    : `The order ${orderName} has been partially paid.`;
+                    ? `The order ${order.floatingOrderName} has been fully paid.\nYou just need to validate it.`
+                    : `The order ${order.floatingOrderName} has been partially paid.`;
                 this.notification.add(message, { type: "success" });
+                return;
             }
+
+            // Other payment line selected
+            if (!isCurrentPaymentLine) {
+                this.notification.add(_t("Payment received"), { type: "success" });
+                await this.autoValidateOrder({ order });
+                return;
+            }
+
+            // Current payment line
+            this.closeQrCode();
+            await this.autoValidateOrder({ order });
             return;
         }
 
-        const closeQrCode = () => {
-            this.closeQrCode();
-            paymentLine.updateCustomerDisplayQrCode(null);
-        };
-
-        if (payconiq_status === "SUCCEEDED") {
-            closeQrCode();
-            await this.autoValidateOrder({ order });
-        } else if (
+        // --- FAILED ---
+        else if (
             ["AUTHORIZATION_FAILED", "FAILED", "EXPIRED", "CANCELLED"].includes(payconiq_status)
         ) {
-            const message = this.getPayconiqErrorMessage(payconiq_status);
+            paymentLine.updateCustomerDisplayQrCode(null);
+            const message = this.getPayconiqErrorMessage(payconiq_status, order);
             this.notification.add(message, { type: "warning" });
-            closeQrCode();
+
+            // Current payment line
+            if (isCurrentPaymentLine) {
+                this.closeQrCode();
+            }
+
+            return;
         }
     },
 
-    getPayconiqErrorMessage(status) {
+    getPayconiqErrorMessage(status, order) {
+        const isCurrentOrder = order === this.getOrder();
         if (status === "EXPIRED") {
-            return _t("Payment expired");
+            return isCurrentOrder
+                ? _t("Payment expired")
+                : _t("A payment for order %s has expired.", order.floatingOrderName);
         }
         if (status === "CANCELLED") {
-            return _t("Payment cancelled");
+            return isCurrentOrder
+                ? _t("Payment cancelled")
+                : _t("A payment for order %s was cancelled.", order.floatingOrderName);
         }
-        return _t("Payment failed");
+        return isCurrentOrder
+            ? _t("Payment failed")
+            : _t("A payment for order %s has failed.", order.floatingOrderName);
     },
 
     canSendPaymentRequest({ paymentMethod, paymentline }) {

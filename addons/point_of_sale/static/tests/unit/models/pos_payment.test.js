@@ -1,264 +1,263 @@
-import { test, describe, expect } from "@odoo/hoot";
-import { getFilledOrder, setupPosEnv } from "../utils";
+import { test, expect } from "@odoo/hoot";
+import { getFilledOrder, setupPosEnv, createPaymentLine } from "../utils";
 import { definePosModels } from "../data/generate_model_definitions";
+import { mockDate } from "@odoo/hoot-mock";
+const { DateTime } = luxon;
 
 definePosModels();
 
-const createPaymentLine = (store, order, paymentMethod, data = {}) =>
-    store.models["pos.payment"].create({
-        amount: 10,
-        payment_method_id: paymentMethod.id,
-        pos_order_id: order.id,
-        ...data,
-    });
+test("uiState", async () => {
+    mockDate("2025-01-09 12:00:00");
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
 
-describe("pos.payment", () => {
-    describe("setPaymentStatus", () => {
-        test("done", async () => {
-            // Setup pos
-            const store = await setupPosEnv();
-            const order = await getFilledOrder(store);
-            const card = store.models["pos.payment.method"].get(2);
-
-            // Create paymentlines
-            const paymentline1 = createPaymentLine(store, order, card);
-            const paymentline2 = createPaymentLine(store, order, card);
-            const paymentline3 = createPaymentLine(store, order, card);
-
-            // Assert
-            paymentline1.payment_status = "waiting";
-            paymentline1.setPaymentStatus("done");
-            expect(paymentline1.payment_status).toBe("done");
-            expect(paymentline1.canBeReversed).toBe(false);
-
-            // Transform card to terminal payment method
-            card.payment_method_type = "terminal";
-            card.payment_provider = "test_provider";
-            card.payment_interface = { supports_reversals: false };
-            paymentline2.payment_status = "waiting";
-            paymentline2.setPaymentStatus("done");
-            expect(paymentline2.payment_status).toBe("done");
-            expect(paymentline2.canBeReversed).toBe(false);
-
-            // Transform card to terminal payment method that supports reversals
-            card.payment_interface = { supports_reversals: true };
-            paymentline3.payment_status = "waiting";
-            paymentline3.setPaymentStatus("done");
-            expect(paymentline3.payment_status).toBe("done");
-            expect(paymentline3.canBeReversed).toBe(true);
-        });
-
-        test("reversed", async () => {
-            // Setup pos
-            const store = await setupPosEnv();
-            const order = await getFilledOrder(store);
-            const card = store.models["pos.payment.method"].get(2);
-
-            // Create paymentlines
-            const paymentline = createPaymentLine(store, order, card);
-
-            // Assert
-            card.payment_method_type = "terminal";
-            card.payment_provider = "test_provider";
-            card.payment_interface = { supports_reversals: true };
-            paymentline.payment_status = "reversing";
-            paymentline.canBeReversed = true;
-            paymentline.setPaymentStatus("reversed");
-            expect(paymentline.payment_status).toBe("reversed");
-            expect(paymentline.canBeReversed).toBe(false);
-        });
-
-        test("retry", async () => {
-            // Setup pos
-            const store = await setupPosEnv();
-            const order = await getFilledOrder(store);
-            const card = store.models["pos.payment.method"].get(2);
-
-            // Create paymentlines
-            const paymentline = createPaymentLine(store, order, card);
-
-            // Assert
-            card.payment_method_type = "terminal";
-            card.payment_provider = "test_provider";
-            paymentline.payment_status = "waiting";
-            paymentline.canBeReversed = true;
-            paymentline.setPaymentStatus("retry");
-            expect(paymentline.payment_status).toBe("retry");
-            expect(paymentline.canBeReversed).toBe(true);
-        });
-
-        test("waiting", async () => {
-            // Setup pos
-            const store = await setupPosEnv();
-            const order = await getFilledOrder(store);
-            const card = store.models["pos.payment.method"].get(2);
-
-            // Create paymentlines
-            const paymentline = createPaymentLine(store, order, card);
-
-            // Assert
-            card.payment_method_type = "terminal";
-            card.payment_provider = "test_provider";
-            paymentline.payment_status = "pending";
-            paymentline.canBeReversed = true;
-            paymentline.setPaymentStatus("waiting");
-            expect(paymentline.payment_status).toBe("waiting");
-            expect(paymentline.canBeReversed).toBe(true);
-        });
-
-        test("reversing", async () => {
-            // Setup pos
-            const store = await setupPosEnv();
-            const order = await getFilledOrder(store);
-            const card = store.models["pos.payment.method"].get(2);
-
-            // Create paymentlines
-            const paymentline = createPaymentLine(store, order, card);
-
-            // Assert
-            card.payment_method_type = "terminal";
-            card.payment_provider = "test_provider";
-            paymentline.payment_status = "done";
-            paymentline.canBeReversed = true;
-            paymentline.setPaymentStatus("reversing");
-            expect(paymentline.payment_status).toBe("reversing");
-            expect(paymentline.canBeReversed).toBe(true);
-        });
-    });
-
-    test("handlePaymentResponse", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const card = store.models["pos.payment.method"].get(2);
-
-        // Create paymentlines
-        const paymentline1 = createPaymentLine(store, order, card);
-        const paymentline2 = createPaymentLine(store, order, card);
-
-        // Assert
-        const result1 = paymentline1.handlePaymentResponse(true);
-        expect(result1).toBe(true);
-        expect(paymentline1.payment_status).toBe("done");
-
-        const result2 = paymentline2.handlePaymentResponse(false);
-        expect(result2).toBe(false);
-        expect(paymentline2.payment_status).toBe("retry");
-    });
-
-    test("handlePaymentCancelResponse", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const card = store.models["pos.payment.method"].get(2);
-
-        // Create paymentlines
-        const paymentline1 = createPaymentLine(store, order, card, {
-            payment_status: "waiting",
-        });
-        const paymentline2 = createPaymentLine(store, order, card, {
-            payment_status: "waiting",
-        });
-        const paymentline3 = createPaymentLine(store, order, card, {
-            payment_status: "waiting",
-        });
-        const paymentline4 = createPaymentLine(store, order, card, {
-            payment_status: "waiting",
-        });
-
-        // Assert
-        const result1 = paymentline1.handlePaymentCancelResponse(true);
-        expect(result1).toBe(true);
-        expect(paymentline1.payment_status).toBe("retry");
-
-        const result2 = paymentline2.handlePaymentCancelResponse(false);
-        expect(result2).toBe(false);
-        expect(paymentline2.payment_status).toBe("waiting");
-
-        card.payment_method_type = "terminal";
-        card.payment_provider = "test_provider";
-        const result3 = paymentline3.handlePaymentCancelResponse(true);
-        expect(result3).toBe(true);
-        expect(paymentline3.payment_status).toBe("retry");
-
-        const result4 = paymentline4.handlePaymentCancelResponse(false);
-        expect(result4).toBe(false);
-        expect(paymentline4.payment_status).toBe("waitingCustomerAction");
-    });
-
-    test("handlePaymentReversalResponse", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const card = store.models["pos.payment.method"].get(2);
-
-        // Create paymentlines
-        const paymentline1 = createPaymentLine(store, order, card, {
-            payment_status: "waiting",
-            canBeReversed: true,
-        });
-        const paymentline2 = createPaymentLine(store, order, card, {
-            payment_status: "waiting",
-            canBeReversed: true,
-        });
-
-        // Assert
-        const result1 = paymentline1.handlePaymentReversalResponse(true);
-        expect(result1).toBe(true);
-        expect(paymentline1.amount).toBe(0);
-        expect(paymentline1.payment_status).toBe("reversed");
-        expect(paymentline1.canBeReversed).toBe(false);
-
-        const result2 = paymentline2.handlePaymentReversalResponse(false);
-        expect(result2).toBe(false);
-        expect(paymentline2.amount).toBe(10);
-        expect(paymentline2.payment_status).toBe("done");
-        expect(paymentline2.canBeReversed).toBe(false);
+    expect(paymentline.uiState).toEqual({
+        qrCode: null,
+        initStateDate: new DateTime.now(),
     });
 });
 
-describe("QR Customer Display", () => {
-    test("sendQRToCustomerDisplay", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const card = store.models["pos.payment.method"].get(2);
+test("qrPaymentData", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+    const qrCode = "https://example.com/qr-code";
 
-        // Create paymentlines
-        const paymentline = createPaymentLine(store, order, card, {
-            payment_status: "waitingCustomerAction",
-        });
+    // No QR code set
+    expect(paymentline.qrPaymentData).toBe(null);
 
-        // Assert
-        paymentline.sendQRToCustomerDisplay();
-        expect(paymentline.qrPaymentData).toBeEmpty();
+    // Set QR code
+    paymentline.uiState.qrCode = qrCode;
+    expect(paymentline.qrPaymentData).toEqual({ qrCode, amount: "$\u00a010.00" });
+});
 
-        paymentline.sendQRToCustomerDisplay("azerty");
-        expect(paymentline.qrPaymentData).toEqual({
-            qrCode: "azerty",
-            name: "Card",
-            amount: "$\u00a010.00",
-        });
-    });
+test("updateCustomerDisplayQrCode", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+    const qrCode = "https://example.com/qr-code";
 
-    test("closeQRCustomerDisplay", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const card = store.models["pos.payment.method"].get(2);
+    // Update QR code
+    paymentline.updateCustomerDisplayQrCode(qrCode);
+    expect(paymentline.uiState.qrCode).toBe(qrCode);
 
-        // Create paymentlines
-        const paymentline = createPaymentLine(store, order, card, {
-            payment_status: "done",
-        });
+    // Clear QR code
+    paymentline.updateCustomerDisplayQrCode(null);
+    expect(paymentline.uiState.qrCode).toBe(null);
+});
 
-        // Assert
-        paymentline.qrPaymentData = {
-            qrCode: "azerty",
-            name: "Card",
-            amount: "$\u00a010.00",
-        };
-        paymentline.closeQRCustomerDisplay();
-        expect(paymentline.qrPaymentData).toBeEmpty();
-    });
+test("setPaymentStatus", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // dummy status
+    paymentline.canBeReversed = false;
+    paymentline.setPaymentStatus("dummy_status");
+    expect(paymentline.payment_status).toBe("dummy_status");
+    expect(paymentline.canBeReversed).toBe(false);
+
+    // done status + supports reversals
+    card.payment_interface = { supports_reversals: true };
+    paymentline.payment_status = "waitingCustomerAction";
+    paymentline.canBeReversed = false;
+    paymentline.setPaymentStatus("done");
+    expect(paymentline.payment_status).toBe("done");
+    expect(paymentline.canBeReversed).toBe(true);
+
+    // done status + does not support reversals
+    card.payment_interface = { supports_reversals: false };
+    paymentline.payment_status = "waitingCustomerAction";
+    paymentline.canBeReversed = false;
+    paymentline.setPaymentStatus("done");
+    expect(paymentline.payment_status).toBe("done");
+    expect(paymentline.canBeReversed).toBe(false);
+
+    // reversed status
+    paymentline.payment_status = "reversing";
+    paymentline.canBeReversed = true;
+    paymentline.setPaymentStatus("reversed");
+    expect(paymentline.payment_status).toBe("reversed");
+    expect(paymentline.canBeReversed).toBe(false);
+});
+
+test("isDone", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // done
+    paymentline.payment_status = "done";
+    expect(paymentline.isDone()).toBe(true);
+
+    // reversed
+    paymentline.payment_status = "reversed";
+    expect(paymentline.isDone()).toBe(true);
+
+    // pending
+    paymentline.payment_status = "pending";
+    expect(paymentline.isDone()).toBe(false);
+
+    // no status
+    paymentline.payment_status = null;
+    expect(paymentline.isDone()).toBe(true);
+});
+
+test("isProcessing", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    const processingStatuses = [
+        "waiting",
+        "waitingCancel",
+        "waitingCustomerAction",
+        "identified",
+        "reversing",
+        "force_done",
+    ];
+
+    for (const status of processingStatuses) {
+        paymentline.payment_status = status;
+        expect(paymentline.isProcessing()).toBe(true);
+    }
+
+    // non-processing status
+    paymentline.payment_status = "done";
+    expect(paymentline.isProcessing()).toBe(false);
+
+    // no status
+    paymentline.payment_status = null;
+    expect(paymentline.isProcessing()).toBe(false);
+});
+
+test("handlePaymentResponse", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // Successful
+    paymentline.payment_status = "waitingCustomerAction";
+    const response = paymentline.handlePaymentResponse(true);
+    expect(response).toBe(true);
+    expect(paymentline.payment_status).toBe("done");
+
+    // Failed
+    paymentline.payment_status = "waitingCustomerAction";
+    const responseFail = paymentline.handlePaymentResponse(false);
+    expect(responseFail).toBe(false);
+    expect(paymentline.payment_status).toBe("retry");
+});
+
+test("handlePaymentCancelResponse", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // Successful
+    paymentline.payment_status = "waitingCancel";
+    const response = paymentline.handlePaymentCancelResponse(true);
+    expect(response).toBe(true);
+    expect(paymentline.payment_status).toBe("retry");
+
+    // Failed - Terminal
+    card.payment_method_type = "terminal";
+    paymentline.payment_status = "waitingCancel";
+    const responseFailTerminal = paymentline.handlePaymentCancelResponse(false);
+    expect(responseFailTerminal).toBe(false);
+    expect(paymentline.payment_status).toBe("waitingCustomerAction");
+
+    // Failed - Non-Terminal
+    card.payment_method_type = "external_qr";
+    paymentline.payment_status = "waitingCustomerAction";
+    const responseFailNonTerminal = paymentline.handlePaymentCancelResponse(false);
+    expect(responseFailNonTerminal).toBe(false);
+    expect(paymentline.payment_status).toBe("waitingCustomerAction");
+});
+
+test("handlePaymentReversalResponse", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // Successful
+    paymentline.canBeReversed = true;
+    paymentline.payment_status = "reversing";
+    const response = paymentline.handlePaymentReversalResponse(true);
+    expect(response).toBe(true);
+    expect(paymentline.payment_status).toBe("reversed");
+    expect(paymentline.getAmount()).toBe(0);
+    expect(paymentline.canBeReversed).toBe(false);
+
+    // Failed
+    paymentline.canBeReversed = true;
+    paymentline.payment_status = "reversing";
+    paymentline.amount = 10;
+    const responseFail = paymentline.handlePaymentReversalResponse(false);
+    expect(responseFail).toBe(false);
+    expect(paymentline.payment_status).toBe("done");
+    expect(paymentline.getAmount()).toBe(10);
+    expect(paymentline.canBeReversed).toBe(false);
+});
+
+test("canBeAdjusted", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // no payment interface + is cash
+    card.is_cash_count = true;
+    card.payment_method_type = "none";
+    expect(paymentline.canBeAdjusted()).toBe(false);
+
+    // no payment interface + is bank qr code
+    card.is_cash_count = false;
+    card.payment_method_type = "bank_qr_code";
+    expect(paymentline.canBeAdjusted()).toBe(false);
+
+    // no payment interface + is not cash or bank qr code
+    card.is_cash_count = false;
+    card.payment_method_type = "none";
+    expect(paymentline.canBeAdjusted()).toBe(true);
+
+    // payment interface that supports adjustments
+    card.payment_interface = { canBeAdjusted: () => true };
+    expect(paymentline.canBeAdjusted()).toBe(true);
+
+    // payment interface that does not support adjustments
+    card.payment_interface = { canBeAdjusted: () => false };
+    expect(paymentline.canBeAdjusted()).toBe(false);
+});
+
+test("adjustAmount", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    const paymentline = createPaymentLine(store, order, card);
+
+    // no payment interface
+    card.payment_interface = null;
+    paymentline.adjustAmount(20);
+    expect(paymentline.getAmount()).toBe(10);
+
+    // payment interface that supports adjustments
+    card.payment_interface = {
+        sendPaymentAdjust: (uuid) => {
+            const newAmount = paymentline.getAmount() + 5;
+            paymentline.setAmount(newAmount);
+        },
+    };
+    paymentline.adjustAmount(20);
+    expect(paymentline.getAmount()).toBe(35); // 10 + 20 + 5
 });

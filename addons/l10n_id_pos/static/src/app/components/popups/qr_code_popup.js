@@ -11,7 +11,7 @@ patch(QRPopup.prototype, {
     },
 
     async confirm() {
-        // Verify whether the payment has been received by QRIS
+        // Verify whether the payment has been recieved by QRIS
 
         this.setButtonsDisabled(true);
 

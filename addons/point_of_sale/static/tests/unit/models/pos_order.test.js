@@ -1,5 +1,5 @@
 import { test, expect } from "@odoo/hoot";
-import { getFilledOrder, setupPosEnv } from "../utils";
+import { getFilledOrder, setupPosEnv, createPaymentLine } from "../utils";
 import { definePosModels } from "../data/generate_model_definitions";
 
 definePosModels();
@@ -25,47 +25,34 @@ test("uiState", async () => {
     });
 });
 
-test("canSendPaymentline", async () => {
+test("canSendPaymentRequest", async () => {
     const store = await setupPosEnv();
     const order = await getFilledOrder(store);
-    const card = store.models["pos.payment.method"].get(2);
+    const card1 = store.models["pos.payment.method"].get(2);
+    const card2 = store.models["pos.payment.method"].create({ ...card1, id: 1004, name: "Card 2" });
+    card1.payment_method_type = "card_type_1";
+    card2.payment_method_type = "card_type_2";
 
-    const createPaymentLine = () =>
-        store.models["pos.payment"].create({
-            amount: 10,
-            payment_status: "done",
-            payment_method_id: card.id,
-            pos_order_id: order.id,
-        });
-    const paymentline = createPaymentLine();
+    const success = { status: true, message: "" };
+    const failure = {
+        status: false,
+        message: "There is already an electronic payment in progress in another order.",
+    };
 
-    // Not electronic payment method
-    const result = order.canSendPaymentline(card);
-    expect(result).toBe(true);
+    // No existing processing payment
+    expect(order.canSendPaymentRequest({ paymentMethod: card1 })).toEqual(success);
 
-    // Terminal not done state
-    card.payment_method_type = "terminal";
-    card.payment_provider = "test_provider";
+    // Same type but already processing
+    const paymentline = createPaymentLine(store, order, card1);
+    paymentline.payment_status = "waitingCustomerAction";
+    expect(order.canSendPaymentRequest({ paymentMethod: card1 })).toEqual(failure);
+
+    // Can send the request while processing if it's the same payment line
+    expect(order.canSendPaymentRequest({ paymentline })).toEqual(success);
+
+    // Same type but none processing
     paymentline.payment_status = "pending";
-    const result2 = order.canSendPaymentline(card);
-    expect(result2).toBe(false);
-
-    // Terminal done state
-    paymentline.payment_status = "done";
-    const result3 = order.canSendPaymentline(card);
-    expect(result3).toBe(true);
-
-    // Bank QR not done state
-    card.payment_method_type = "bank_qr_code";
-    card.payment_provider = false;
-    paymentline.payment_status = "waiting";
-    const result4 = order.canSendPaymentline(card);
-    expect(result4).toBe(false);
-
-    // Bank QR done state
-    paymentline.payment_status = "reversed";
-    const result5 = order.canSendPaymentline(card);
-    expect(result5).toBe(true);
+    expect(order.canSendPaymentRequest({ paymentMethod: card1 })).toEqual(success);
 });
 
 test("totalQuantity", async () => {

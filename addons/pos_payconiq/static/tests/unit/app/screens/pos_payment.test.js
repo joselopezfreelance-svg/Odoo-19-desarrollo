@@ -1,84 +1,60 @@
-import { test, expect, describe } from "@odoo/hoot";
-import { setupPosEnv, getFilledOrder } from "@point_of_sale/../tests/unit/utils";
+import { test, expect } from "@odoo/hoot";
+import { setupPosEnv, getFilledOrder, createPaymentLine } from "@point_of_sale/../tests/unit/utils";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
 
 definePosModels();
 
-const createPaymentLine = (store, order, paymentMethod, data = {}) =>
-    store.models["pos.payment"].create({
-        amount: 10,
-        payment_status: "pending",
-        payconiq_id: "azertyuiop",
-        payment_method_id: paymentMethod.id,
-        pos_order_id: order.id,
-        ...data,
-    });
-
-describe("setPaymentStatus", () => {
-    test("waiting", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const display = store.models["pos.payment.method"].get(4);
-        const sticker = store.models["pos.payment.method"].get(5);
-
-        // Create paymentlines
-        const paymentlineDisplay = createPaymentLine(store, order, display);
-        const paymentlineSticker = createPaymentLine(store, order, sticker);
-
-        // Assert
-        paymentlineDisplay.setPaymentStatus("waiting");
-        expect(paymentlineDisplay.payment_status).toBe("waiting");
-
-        paymentlineSticker.setPaymentStatus("waiting");
-        expect(paymentlineDisplay.payment_status).toBe("waiting");
-    });
-
-    test("retry & done", async () => {
-        // Setup pos
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-        const display = store.models["pos.payment.method"].get(4);
-        const sticker = store.models["pos.payment.method"].get(5);
-
-        // Create paymentlines
-        const paymentlineDisplay = createPaymentLine(store, order, display);
-        const paymentlineSticker = createPaymentLine(store, order, sticker);
-        const statuses = ["retry", "done"];
-
-        for (const status of statuses) {
-            paymentlineDisplay.payment_status = "identified";
-            paymentlineSticker.payment_status = "identified";
-
-            // Assert
-            paymentlineDisplay.setPaymentStatus(status);
-            expect(paymentlineDisplay.payment_status).toBe(status);
-
-            paymentlineSticker.setPaymentStatus(status);
-            expect(paymentlineSticker.payment_status).toBe(status);
-        }
-    });
-});
-
 test("handlePaymentResponse", async () => {
-    // Setup pos
     const store = await setupPosEnv();
     const order = await getFilledOrder(store);
     const display = store.models["pos.payment.method"].get(4);
     const sticker = store.models["pos.payment.method"].get(5);
 
-    // Create paymentlines
-    const paymentlineDisplay = createPaymentLine(store, order, display);
-    const paymentlineSticker = createPaymentLine(store, order, sticker);
+    const opts = { payment_status: "pending", qr_code: "http://example.com/qr" };
+    const paymentlineDisplay = createPaymentLine(store, order, display, opts);
+    const paymentlineSticker = createPaymentLine(store, order, sticker, opts);
 
-    // Assert
-    paymentlineDisplay.payment_status = "waitingCustomerAction";
-    const result1 = paymentlineDisplay.handlePaymentResponse(true);
-    expect(result1).toBe(false);
-    expect(paymentlineDisplay.payment_status).toBe("waitingCustomerAction");
+    // Display failed payment
+    const resDisplayFail = paymentlineDisplay.handlePaymentResponse(false);
+    expect(resDisplayFail).toBe(false);
+    expect(paymentlineDisplay.payment_status).toBe("retry");
+    expect(paymentlineDisplay.uiState.qrCode).toBeEmpty();
 
-    paymentlineSticker.payment_status = "waitingCustomerAction";
-    const result2 = paymentlineSticker.handlePaymentResponse(false);
-    expect(result2).toBe(false);
+    // Sticker failed payment
+    const resStickerFail = paymentlineSticker.handlePaymentResponse(false);
+    expect(resStickerFail).toBe(false);
     expect(paymentlineSticker.payment_status).toBe("retry");
+    expect(paymentlineSticker.uiState.qrCode).toBeEmpty();
+
+    // Display successful payment
+    const resDisplaySuccess = paymentlineDisplay.handlePaymentResponse(true);
+    expect(resDisplaySuccess).toBe(false);
+    expect(paymentlineDisplay.payment_status).toBe("waitingCustomerAction");
+    expect(paymentlineDisplay.uiState.qrCode).toBe("http://example.com/qr");
+
+    // Sticker successful payment
+    const resStickerSuccess = paymentlineSticker.handlePaymentResponse(true);
+    expect(resStickerSuccess).toBe(false);
+    expect(paymentlineSticker.payment_status).toBe("waitingCustomerAction");
+    expect(paymentlineSticker.uiState.qrCode).toBeEmpty();
+});
+
+test("handlePaymentCancelResponse", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const display = store.models["pos.payment.method"].get(4);
+
+    const opts = { payment_status: "waitingCustomerAction", qr_code: "http://example.com/qr" };
+    const paymentline = createPaymentLine(store, order, display, opts);
+    paymentline.uiState.qrCode = "http://example.com/qr";
+
+    // Failed cancellation
+    const resCancelFail = paymentline.handlePaymentCancelResponse(false);
+    expect(resCancelFail).toBe(false);
+    expect(paymentline.uiState.qrCode).toBe("http://example.com/qr");
+
+    // Successful cancellation
+    const resCancelSuccess = paymentline.handlePaymentCancelResponse(true);
+    expect(resCancelSuccess).toBe(true);
+    expect(paymentline.uiState.qrCode).toBeEmpty();
 });

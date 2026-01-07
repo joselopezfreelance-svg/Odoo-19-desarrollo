@@ -127,6 +127,11 @@ export class PaymentScreen extends Component {
     get paymentLines() {
         return this.currentOrder.payment_ids;
     }
+    get sortedPaymentLines() {
+        return this.paymentLines
+            .slice()
+            .sort((a, b) => a.uiState.initStateDate - b.uiState.initStateDate);
+    }
     get selectedPaymentLine() {
         return this.currentOrder.getSelectedPaymentline();
     }

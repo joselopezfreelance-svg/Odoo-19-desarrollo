@@ -3,7 +3,9 @@ import { serializeDateTime } from "@web/core/l10n/dates";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
 
 patch(PosStore.prototype, {
-    async validateOrder({ order = this.getOrder(), isForceValidate = false } = {}) {
+    async validateOrder(args = {}) {
+        const { order = this.getOrder() } = args;
+
         // Order will be now synced on validate order if online payment is configured.
         const opts = this.getValidationOrderOptions({ order });
         if (
@@ -15,6 +17,6 @@ patch(PosStore.prototype, {
             this.addPendingOrder([order.id]);
             await this.syncAllOrders();
         }
-        return await super.validateOrder({ order, isForceValidate });
+        return await super.validateOrder({ ...args, order });
     },
 });

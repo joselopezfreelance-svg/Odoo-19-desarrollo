@@ -4,13 +4,10 @@
     <t t-name="point_of_sale.PaymentScreenPaymentLines">
         <div t-if="props.paymentLines.length" class="paymentlines flex-grow-1 d-flex flex-column overflow-y-auto gap-2" t-att-class="{'mb-3': !this.ui.isSmall}">
             <t t-foreach="props.paymentLines" t-as="line" t-key="line.uuid">
-                <div class="paymentline d-flex align-items-center rounded-3" t-att-class="{ 'payment-terminal': line.getPaymentStatus(), 'selected': line.isSelected() }">
-                    <t t-set="finalizedStatus" t-value="['done', 'reversed']" />
-                    <t t-set="waitingStatus" t-value="['waitingCustomerAction', 'waiting', 'waitingCancel', 'waitingCapture', 'identified', 'reversing']" />
-
+                <div class="paymentline d-flex align-items-center rounded-3" t-att-class="{ 'selected': line.isSelected() }">
                     <!-- Show QR Code -->
-                    <t t-if="line.useQr and waitingStatus.includes(line.payment_status)">
-                        <button class="btn btn-link ms-2 ps-3" t-on-click="() => this.showQrCode(line)" aria-label="Show QR Code" title="Show QR Code">
+                    <t t-if="line.useQr">
+                        <button class="paymentline_show_qr_code btn btn-link ms-2 ps-3" t-on-click="() => this.showQrCode(line)" t-att-disabled="!line.qr_code || !line.isProcessing()" aria-label="Show QR Code" title="Show QR Code">
                             <i class="fa fa-qrcode" role="img" />
                         </button>
                     </t>
@@ -23,24 +20,25 @@
                         </div>
                     </div>
 
-                    <!-- Delete -->
-                    <t t-if="!line.isSelected() and waitingStatus.includes(line.payment_status)">
-                        <div class="mx-2 px-3">
-                            <i class="fa fa-circle-o-notch fa-spin" role="img" />
-                        </div>
-                    </t>
-                    <t t-elif="!line.payment_status or !finalizedStatus.includes(line.payment_status)">
-                        <button class="delete-button btn btn-link mx-2 px-3" t-on-click="() => this.props.deleteLine(line.uuid)" aria-label="Delete" title="Delete">
-                            <i class="oi oi-close text-danger" />
-                        </button>
-                    </t>
+                    <!-- Delete or Spinner -->
+                    <div t-if="(!line.isSelected() and line.isProcessing())"
+                        class="payment-spinner mx-2 px-3">
+                        <i class="fa fa-circle-o-notch fa-spin" role="img" />
+                    </div>
+                    <button t-elif="(!line.isDone() or !line.payment_status)"
+                        class="delete-button btn btn-link mx-2 px-3"
+                        t-on-click="() => this.props.deleteLine(line.uuid)"
+                        aria-label="Delete"
+                        title="Delete">
+                        <i class="oi oi-close text-danger" />
+                    </button>
                 </div>
 
                 <!-- Payment Status -->
-                <div t-if="line?.isSelected()" class="paymentline paymentline_status bg-body-secondary rounded-3">
+                <div t-if="line?.isSelected()" class="paymentline_status bg-body-secondary rounded-3">
                     <t t-set="state" t-value="this.getPaymentActionState(line)" />
                     <t t-if="state.title">
-                        <div class="paymentline_status_title d-flex justify-content-between align-items-center gap-2 py-3 px-4 fs-4">
+                        <div t-attf-class="paymentline_status_title paymentline_status_title_{{state.id}} d-flex justify-content-between align-items-center gap-2 py-3 px-4 fs-4">
                             <span class="text-truncate" t-esc="state.title" />
                             <t t-if="state.icon">
                                 <i t-att-class="state.icon" role="img" />
@@ -49,7 +47,7 @@
                         <div class="paymentline_status_actions btn-group d-flex w-100" role="group">
                             <button t-foreach="state.actions" t-as="button" t-key="button.id"
                                     t-if="button.show === undefined || button.show"
-                                    t-attf-class="flex-fill ms-0 p-3 fs-4 btn btn-{{button.severity}} {{ button.classes }}"
+                                    t-attf-class="paymentline_status_actions_button paymentline_status_actions_button_{{button.id}} flex-fill ms-0 p-3 fs-4 btn btn-{{button.severity}} {{ button.classes }}"
                                     t-att-title="button.title || button.label"
                                     t-on-click="button.action"
                                     t-esc="button.label" />

@@ -25,10 +25,29 @@ patch(PosPaymentMethod.prototype, {
             PosPayment._load_pos_data_fields(),
             false
         )[0];
-
         pos_payment.payconiq_id = "payconiq_" + pos_payment_id;
-        pos_payment.payconiq_qr_code_url = "https://example.com/qrcode/payconiq_" + pos_payment_id;
-        pos_payment.payment_status = "waitingCustomerAction";
+        pos_payment.qr_code = "https://example.com/qrcode/payconiq_" + pos_payment_id;
+
+        return {
+            "pos.payment": [pos_payment],
+        };
+    },
+
+    cancel_payconiq_payment(id, ...args) {
+        const { payment_id, force_cancel } = args[0];
+        const PosPayment = this.env["pos.payment"];
+        const pos_payment_id = PosPayment.search([["id", "=", payment_id]])[0];
+        const pos_payment = PosPayment.read(
+            [pos_payment_id],
+            PosPayment._load_pos_data_fields(),
+            false
+        )[0];
+
+        if (!force_cancel && pos_payment.amount < 0) {
+            throw new Error(`Failed to cancel payment (ERR: ${-pos_payment.amount})`);
+        }
+        pos_payment.payconiq_id = null;
+        pos_payment.qr_code = null;
 
         return {
             "pos.payment": [pos_payment],

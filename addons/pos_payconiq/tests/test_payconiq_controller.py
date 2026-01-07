@@ -9,7 +9,7 @@ from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCom
 
 
 @tagged("post_install", "-at_install")
-class TestPayconiqController(CommonPosTest, TestPointOfSaleHttpCommon):
+class TestController(CommonPosTest, TestPointOfSaleHttpCommon):
 
     def setUp(self):
         super().setUp()
@@ -54,7 +54,7 @@ class TestPayconiqController(CommonPosTest, TestPointOfSaleHttpCommon):
         pos_payment.payment_status = "done"
 
         with self._notify_patcher(pos_payment) as mock_notify:
-            for status in ("IDENTIFIED", "SUCCEEDED", "CANCELED"):
+            for status in ("IDENTIFIED", "SUCCEEDED", "CANCELLED"):
                 self._post_status(payload, status)
                 self.assertEqual(pos_payment.payment_status, "done")
 

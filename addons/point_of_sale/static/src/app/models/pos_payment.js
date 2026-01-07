@@ -16,14 +16,13 @@ export class PosPayment extends Base {
 
     initState() {
         super.initState();
-        this.uiState = { qrCode: null };
+        this.uiState = { qrCode: null, initStateDate: DateTime.now() };
     }
 
     get qrPaymentData() {
         return this.uiState.qrCode
             ? {
                   qrCode: this.uiState.qrCode,
-                  name: this.payment_method_id.name,
                   amount: formatCurrency(this.getAmount(), this.pos_order_id.currency),
               }
             : null;

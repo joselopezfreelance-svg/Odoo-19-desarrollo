@@ -66,10 +66,7 @@ export class PosPaymentProviderCards extends Component {
     async setupProvider(moduleId) {
         const provider = this.state.providers.find((p) => p.id === moduleId);
         if (provider) {
-            const data = {
-                payment_method_type: this.props.paymentMethodType,
-                payment_provider: provider.selection,
-            };
+            const data = { payment_provider: provider.selection };
             if (!this.props.record.data.name) {
                 data.name = provider.provider;
             }

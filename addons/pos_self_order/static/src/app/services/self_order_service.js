@@ -911,7 +911,9 @@ export class SelfOrder extends Reactive {
 
     getPendingPaymentLine(terminalName) {
         const currentPaymentLine = this.getOrder()?.getSelectedPaymentline();
-        return currentPaymentLine?.payment_provider === terminalName ? currentPaymentLine : null;
+        return currentPaymentLine?.payment_method_id?.payment_provider === terminalName
+            ? currentPaymentLine
+            : null;
     }
 
     get kioskBackgroundImageUrl() {

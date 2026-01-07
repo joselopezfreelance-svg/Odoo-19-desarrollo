@@ -1,59 +1,67 @@
 import { test, expect, describe } from "@odoo/hoot";
 import { patchWithCleanup } from "@web/../tests/web_test_helpers";
-import { setupPosEnv, getFilledOrder } from "@point_of_sale/../tests/unit/utils";
+import { setupPosEnv, getFilledOrder, createPaymentLine } from "@point_of_sale/../tests/unit/utils";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
 
 definePosModels();
 
-const createPaymentLine = (store, order, paymentMethod, data) => {
-    const payload = {
-        amount: 10,
-        payment_status: "pending",
-        payconiq_id: "azertyuiop",
-        payment_method_id: paymentMethod.id,
-        pos_order_id: order.id,
-        ...data,
-    };
-    return store.models["pos.payment"].create(payload);
-};
-
 describe("getPayconiqErrorMessage", () => {
     test("EXPIRED", async () => {
         const store = await setupPosEnv();
-        const actual = store.getPayconiqErrorMessage("EXPIRED");
-        expect(actual).toBe("Payment expired");
+        const order = await getFilledOrder(store);
+        order.floating_order_name = "test_order";
+
+        store.setOrder(null);
+        const actualUnselectedOrder = store.getPayconiqErrorMessage("EXPIRED", order);
+        expect(actualUnselectedOrder).toBe("A payment for order test_order has expired.");
+
+        store.setOrder(order);
+        const actualCurrentOrder = store.getPayconiqErrorMessage("EXPIRED", order);
+        expect(actualCurrentOrder).toBe("Payment expired");
     });
 
     test("CANCELLED", async () => {
         const store = await setupPosEnv();
-        const actual = store.getPayconiqErrorMessage("CANCELLED");
-        expect(actual).toBe("Payment cancelled");
+        const order = await getFilledOrder(store);
+        order.floating_order_name = "test_order";
+
+        store.setOrder(null);
+        const actualUnselectedOrder = store.getPayconiqErrorMessage("CANCELLED", order);
+        expect(actualUnselectedOrder).toBe("A payment for order test_order was cancelled.");
+
+        store.setOrder(order);
+        const actualCurrentOrder = store.getPayconiqErrorMessage("CANCELLED", order);
+        expect(actualCurrentOrder).toBe("Payment cancelled");
     });
 
     test("OTHER", async () => {
         const store = await setupPosEnv();
-        const actual = store.getPayconiqErrorMessage("AUTHORIZATION_FAILED");
-        expect(actual).toBe("Payment failed");
+        const order = await getFilledOrder(store);
+        order.floating_order_name = "test_order";
+
+        store.setOrder(null);
+        const actualUnselectedOrder = store.getPayconiqErrorMessage("AUTHORIZATION_FAILED", order);
+        expect(actualUnselectedOrder).toBe("A payment for order test_order has failed.");
+
+        store.setOrder(order);
+        const actualCurrentOrder = store.getPayconiqErrorMessage("AUTHORIZATION_FAILED", order);
+        expect(actualCurrentOrder).toBe("Payment failed");
     });
 });
 
 describe("handlePayconiqNotification", () => {
-    test("Success", async () => {
-        // Setup pos
+    test("SUCCEEDED", async () => {
         const store = await setupPosEnv();
         const order = await getFilledOrder(store);
-
         const display = store.models["pos.payment.method"].get(4);
-        const sticker = store.models["pos.payment.method"].get(5);
 
-        // Create paymentlines
         const data = { payment_status: "waitingCustomerAction" };
-        const paymentlineDisplay = createPaymentLine(store, order, display, data);
-        const paymentlineSticker = createPaymentLine(store, order, sticker, data);
+        const paymentline = createPaymentLine(store, order, display, data);
 
-        store.setOrder(order);
-        store.qrCodeCloser = () => {
-            expect.step("QR code closed");
+        // Prepare asserts
+        order.floating_order_name = "test_order_1";
+        store.autoValidateOrder = () => {
+            expect.step("store.autoValidateOrder");
         };
 
         let notificationMessage = "";
@@ -64,41 +72,87 @@ describe("handlePayconiqNotification", () => {
             },
         });
 
+        const reset = (orderSelected, paymentlineSelected, id) => {
+            notificationMessage = null;
+            paymentline.uiState.qrCode = "test_qr_code";
+            store.setOrder(orderSelected);
+            store.qrCode = {
+                paymentline: paymentlineSelected,
+                closer: () => {
+                    expect.step(`store.qrCode.closer.${id}`);
+                },
+            };
+            store.autoValidateOrder = () => {
+                expect.step(`store.autoValidateOrder.${id}`);
+            };
+        };
+
+        // Current order and current payment line
+        reset(order, paymentline, 1);
         await store.handlePayconiqNotification({
-            payment_id: paymentlineDisplay.id,
+            payment_id: paymentline.id,
             payconiq_status: "SUCCEEDED",
         });
 
-        expect(notificationMessage).toInclude("Payment received");
-        expect(store.qrCodeCloser).toBe(null);
-        expect.verifySteps(["QR code closed"]);
+        expect(notificationMessage).toBe(null);
+        expect(store.qrCode).toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps(["store.qrCode.closer.1", "store.autoValidateOrder.1"]);
 
-        notificationMessage = "";
-
+        // Current order but different payment line selected
+        const paymentline2 = createPaymentLine(store, order, display, data);
+        reset(order, paymentline2, 2);
         await store.handlePayconiqNotification({
-            payment_id: paymentlineSticker.id,
+            payment_id: paymentline.id,
             payconiq_status: "SUCCEEDED",
         });
 
-        expect(notificationMessage).toInclude("Payment received");
+        expect(notificationMessage).toBe("Payment received");
+        expect(store.qrCode).not.toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps(["store.autoValidateOrder.2"]);
+
+        // Other order selected - Fully paid
+        order.toBeValidate = () => true;
+        const order2 = await getFilledOrder(store);
+        const paymentline3 = createPaymentLine(store, order2, display, data);
+        reset(order2, paymentline3, 3);
+        await store.handlePayconiqNotification({
+            payment_id: paymentline.id,
+            payconiq_status: "SUCCEEDED",
+        });
+
+        expect(notificationMessage).toInclude(`The order test_order_1 has been fully paid.`);
+        expect(store.qrCode).not.toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps([]);
+
+        // Other order selected - Partially paid
+        order.toBeValidate = () => false;
+        reset(order2, paymentline3, 4);
+        await store.handlePayconiqNotification({
+            payment_id: paymentline.id,
+            payconiq_status: "SUCCEEDED",
+        });
+
+        expect(notificationMessage).toInclude(`The order test_order_1 has been partially paid.`);
+        expect(store.qrCode).not.toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps([]);
     });
 
-    test("Failed", async () => {
-        // Setup pos
+    test("FAILED", async () => {
         const store = await setupPosEnv();
         const order = await getFilledOrder(store);
-
         const display = store.models["pos.payment.method"].get(4);
-        const sticker = store.models["pos.payment.method"].get(5);
 
-        // Create paymentlines
         const data = { payment_status: "waitingCustomerAction" };
-        const paymentlineDisplay = createPaymentLine(store, order, display, data);
-        const paymentlineSticker = createPaymentLine(store, order, sticker, data);
+        const paymentline = createPaymentLine(store, order, display, data);
 
-        store.setOrder(order);
-        store.qrCodeCloser = () => {
-            expect.step("QR code closed");
+        // Prepare asserts
+        order.floating_order_name = "test_order_1";
+        store.autoValidateOrder = () => {
+            expect.step("store.autoValidateOrder");
         };
 
         let notificationMessage = "";
@@ -109,37 +163,66 @@ describe("handlePayconiqNotification", () => {
             },
         });
 
+        const reset = (orderSelected, paymentlineSelected, id) => {
+            notificationMessage = null;
+            paymentline.uiState.qrCode = "test_qr_code";
+            store.setOrder(orderSelected);
+            store.qrCode = {
+                paymentline: paymentlineSelected,
+                closer: () => {
+                    expect.step(`store.qrCode.closer.${id}`);
+                },
+            };
+        };
+
+        // Current order and current payment line
+        reset(order, paymentline, 1);
         await store.handlePayconiqNotification({
-            payment_id: paymentlineDisplay.id,
+            payment_id: paymentline.id,
             payconiq_status: "FAILED",
         });
 
-        expect(notificationMessage).toInclude("Payment failed");
-        expect(store.qrCodeCloser).toBe(null);
-        expect.verifySteps(["QR code closed"]);
+        expect(notificationMessage).toBe("Payment failed");
+        expect(store.qrCode).toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps(["store.qrCode.closer.1"]);
 
-        notificationMessage = "";
-
+        // Current order but different payment line selected
+        const paymentline2 = createPaymentLine(store, order, display, data);
+        reset(order, paymentline2, 2);
         await store.handlePayconiqNotification({
-            payment_id: paymentlineSticker.id,
+            payment_id: paymentline.id,
             payconiq_status: "FAILED",
         });
 
-        expect(notificationMessage).toInclude("Payment failed");
+        expect(notificationMessage).toBe("Payment failed");
+        expect(store.qrCode).not.toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps([]);
+
+        // Other order selected
+        const order2 = await getFilledOrder(store);
+        const paymentline3 = createPaymentLine(store, order2, display, data);
+        reset(order2, paymentline3, 3);
+        await store.handlePayconiqNotification({
+            payment_id: paymentline.id,
+            payconiq_status: "FAILED",
+        });
+
+        expect(notificationMessage).toBe(`A payment for order test_order_1 has failed.`);
+        expect(store.qrCode).not.toBe(null);
+        expect(paymentline.uiState.qrCode).toBe(null);
+        expect.verifySteps([]);
     });
 
-    test("Identified", async () => {
-        // Setup pos
+    test("IDENTIFIED", async () => {
         const store = await setupPosEnv();
         const order = await getFilledOrder(store);
-
         const display = store.models["pos.payment.method"].get(4);
-        const sticker = store.models["pos.payment.method"].get(5);
 
-        // Create paymentlines
         const data = { payment_status: "waitingCustomerAction" };
-        const paymentlineDisplay = createPaymentLine(store, order, display, data);
-        const paymentlineSticker = createPaymentLine(store, order, sticker, data);
+        const paymentline = createPaymentLine(store, order, display, data);
+
         let notificationMessage = null;
         patchWithCleanup(store.data, {
             read() {
@@ -151,53 +234,36 @@ describe("handlePayconiqNotification", () => {
                 notificationMessage = message;
             },
         });
-        await store.handlePayconiqNotification({
-            payment_id: paymentlineDisplay.id,
-            payconiq_status: "IDENTIFIED",
-        });
-
-        expect(notificationMessage).toBe(null); //No notification
 
         await store.handlePayconiqNotification({
-            payment_id: paymentlineSticker.id,
+            payment_id: paymentline.id,
             payconiq_status: "IDENTIFIED",
         });
+        expect(notificationMessage).toBe(null); // No notification
+        expect.verifySteps(["Data updated"]); // Data updated
+    });
+});
 
-        expect(notificationMessage).toBe(null); //No notification
-        expect.verifySteps(["Data updated", "Data updated"]); // Data updated
+test("canSendPaymentRequest", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const display = store.models["pos.payment.method"].get(4);
+    const sticker = store.models["pos.payment.method"].get(5);
+
+    const data = { payment_status: "pending" };
+    const paymentline1 = createPaymentLine(store, order, display, data);
+    const paymentline2 = createPaymentLine(store, order, sticker, data);
+    order.canSendPaymentRequest = () => ({ status: false, message: "dummy_error" });
+
+    // Display --> always allow
+    expect(store.canSendPaymentRequest({ paymentline: paymentline1 })).toEqual({
+        status: true,
+        message: "",
     });
 
-    test("Not the current order ", async () => {
-        const store = await setupPosEnv();
-        const order = await getFilledOrder(store);
-
-        const display = store.models["pos.payment.method"].get(4);
-
-        // Create paymentlines
-        const data = { payment_status: "waitingCustomerAction" };
-        const paymentlineDisplay = createPaymentLine(store, order, display, data);
-
-        store.setOrder(null);
-
-        let notificationMessage = null;
-        patchWithCleanup(store.data, {
-            read() {
-                expect.step("Data updated");
-            },
-        });
-        patchWithCleanup(store.notification, {
-            add(message) {
-                notificationMessage = message;
-            },
-        });
-
-        await store.handlePayconiqNotification({
-            payment_id: paymentlineDisplay.id,
-            payconiq_status: "SUCCEEDED",
-        });
-
-        //Data updated called but no notification
-        expect.verifySteps(["Data updated"]);
-        expect(notificationMessage).toBe(notificationMessage);
+    // Sticker --> depends on order
+    expect(store.canSendPaymentRequest({ paymentline: paymentline2 })).toEqual({
+        status: false,
+        message: "dummy_error",
     });
 });

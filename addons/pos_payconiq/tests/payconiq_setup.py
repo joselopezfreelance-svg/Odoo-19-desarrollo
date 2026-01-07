@@ -84,7 +84,6 @@ class TestPayconiq(TestPointOfSaleHttpCommon):
         })
 
         # Pos Config
-        cls.main_pos_config.auto_validate_electronic_payment = False
         cls.main_pos_config.journal_id.currency_id = cls.eur_currency
         cls.main_pos_config.invoice_journal_id.currency_id = cls.eur_currency
         cls.main_pos_config.use_pricelist = False

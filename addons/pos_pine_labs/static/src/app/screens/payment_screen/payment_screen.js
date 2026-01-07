@@ -8,7 +8,7 @@ patch(PaymentScreen.prototype, {
         onMounted(async () => {
             const waitingPaymentLine = this.currentOrder.payment_ids.find(
                 (paymentLine) =>
-                    paymentLine.payment_provider === "pine_labs" &&
+                    paymentLine.payment_method_id.payment_provider === "pine_labs" &&
                     !paymentLine.isDone() &&
                     paymentLine.setPaymentStatus() !== "pending"
             );

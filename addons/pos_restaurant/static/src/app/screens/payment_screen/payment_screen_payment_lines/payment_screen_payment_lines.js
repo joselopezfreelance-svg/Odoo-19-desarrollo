@@ -24,7 +24,7 @@ patch(PaymentScreenPaymentLines.prototype, {
     getPaymentActionState(line) {
         const state = super.getPaymentActionState(line);
 
-        // Replace "reverse" by "adjust_amount"
+        // Replace "reverse" action button by "adjust_amount"
         if (
             state.id === "done" &&
             line.canBeAdjusted() &&
