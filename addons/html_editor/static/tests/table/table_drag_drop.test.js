@@ -1,4 +1,4 @@
-import { expect, test } from "@odoo/hoot";
+import { animationFrame, expect, test } from "@odoo/hoot";
 import { setupEditor } from "../_helpers/editor";
 import { unformat } from "../_helpers/format";
 import { expectElementCount } from "../_helpers/ui_expectations";
@@ -187,6 +187,226 @@ test("should move third column before first column on drag and drop", async () =
     );
 });
 
+test("should not allow dropping a column inside a merged column", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                        <td class="c">3</td>
+                        <td class="d">4</td>
+                        <td class="f">5</td>
+                    </tr>
+                    <tr>
+                        <td class="g">6</td>
+                        <td colspan="3" class="h">7</td>
+                        <td class="i">8</td>
+                    </tr>
+                </tbody>
+            </table>
+        `)
+    );
+    await expectElementCount(".o-we-table-menu", 0);
+
+    // 1) Drag and Drop between merged Columns.
+    // Hover over the first cell to display the column menu
+    await hover(el.querySelector("td.a"));
+    await waitFor("[data-type='column'].o-we-table-menu");
+    let colMenu = document.querySelector("[data-type='column'].o-we-table-menu");
+    let colMenuRect = colMenu.getBoundingClientRect();
+    // Start a long press on the column menu to enable drag-and-drop
+    await manuallyDispatchProgrammaticEvent(colMenu, "pointerdown", {
+        clientX: colMenuRect.x + colMenuRect.width / 2,
+        clientY: colMenuRect.y,
+    });
+    // Table drag-drop overlay activates after a 200ms long press.
+    // Wait 300ms to ensure reliability in tests.
+    await delay(300);
+    await expectElementCount(".o-we-table-drag-drop", 1);
+    // Drag over the middle of a merged column (invalid drop position)
+    let targetCell = el.querySelector("td.c");
+    let targetCellRect = targetCell.getBoundingClientRect();
+    await manuallyDispatchProgrammaticEvent(targetCell, "pointermove", {
+        clientX: targetCellRect.x + targetCellRect.width * 0.75,
+        clientY: targetCellRect.y,
+    });
+
+    // No valid drop position should be shown when hovering inside
+    // a merged column
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                        <td class="c">3</td>
+                        <td class="d">4</td>
+                        <td class="f">5</td>
+                    </tr>
+                    <tr>
+                        <td class="g">6</td>
+                        <td colspan="3" class="h">7</td>
+                        <td class="i">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+    // Release pointer: column should not move
+    await manuallyDispatchProgrammaticEvent(targetCell, "pointerup", {
+        clientX: targetCellRect.x + targetCellRect.width * 0.75,
+        clientY: targetCellRect.y,
+    });
+    await expectElementCount(".o-we-table-drag-drop", 0);
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                        <td class="c">3</td>
+                        <td class="d">4</td>
+                        <td class="f">5</td>
+                    </tr>
+                    <tr>
+                        <td class="g">6</td>
+                        <td colspan="3" class="h">7</td>
+                        <td class="i">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+    await animationFrame();
+
+    // 2) Drag to boundary of merged column to move column
+    // Hover over the first cell to display the column menu
+    await hover(el.querySelector("td.a"));
+    await animationFrame();
+    await waitFor("[data-type='column'].o-we-table-menu");
+    colMenu = document.querySelector("[data-type='column'].o-we-table-menu");
+    colMenuRect = colMenu.getBoundingClientRect();
+    // Start a long press on the column menu to enable drag-and-drop
+    await manuallyDispatchProgrammaticEvent(colMenu, "pointerdown", {
+        clientX: colMenuRect.x + colMenuRect.width / 2,
+        clientY: colMenuRect.y,
+    });
+    // Table drag-drop overlay activates after a 200ms long press.
+    // Wait 300ms to ensure reliability in tests.
+    await delay(300);
+    await expectElementCount(".o-we-table-drag-drop", 1);
+    targetCell = el.querySelector("td.d");
+    targetCellRect = targetCell.getBoundingClientRect();
+
+    // Drag near the right edge of the merged column (valid drop boundary)
+    await manuallyDispatchProgrammaticEvent(targetCell, "pointermove", {
+        clientX: targetCellRect.x + targetCellRect.width * 0.75,
+        clientY: targetCellRect.y,
+    });
+    // The right border of the merged column should highlight to indicate a
+    // valid drop position
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                        <td class="c">3</td>
+                        <td class="d td-highlight-right">4</td>
+                        <td class="f">5</td>
+                    </tr>
+                    <tr>
+                        <td class="g">6</td>
+                        <td colspan="3" class="h td-highlight-right">7</td>
+                        <td class="i">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+    // Release pointer: column should be moved after the merged column
+    await manuallyDispatchProgrammaticEvent(targetCell, "pointerup", {
+        clientX: targetCellRect.x + targetCellRect.width * 0.75,
+        clientY: targetCellRect.y,
+    });
+    await expectElementCount(".o-we-table-drag-drop", 0);
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="b">2</td>
+                        <td class="c">3</td>
+                        <td class="d">4</td>
+                        <td class="a">[]1</td>
+                        <td class="f">5</td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" class="h">7</td>
+                        <td class="g">6</td>
+                        <td class="i">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+});
+
+test("should not allow dragging a merged column", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                        <td class="c">3</td>
+                        <td class="d">4</td>
+                        <td class="f">5</td>
+                    </tr>
+                    <tr>
+                        <td class="g">6</td>
+                        <td colspan="3" class="h">7</td>
+                        <td class="i">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+    await expectElementCount(".o-we-table-menu", 0);
+    // Hover over first cell to trigger column menu
+    await hover(el.querySelector("td.b"));
+    await waitFor("[data-type='column'].o-we-table-menu");
+    const colMenu = document.querySelector("[data-type='column'].o-we-table-menu");
+    const colMenuRect = colMenu.getBoundingClientRect();
+    // Start a long press on the merged column menu
+    await manuallyDispatchProgrammaticEvent(colMenu, "pointerdown", {
+        clientX: colMenuRect.x + colMenuRect.width / 2,
+        clientY: colMenuRect.y,
+    });
+    // Table drag-drop overlay activates after a 200ms long press.
+    // Wait 300ms to ensure reliability in tests.
+    await delay(300);
+    // Drag overlay should not appear for merged columns
+    await expectElementCount(".o-we-table-drag-drop", 0);
+});
+
 test("undo/redo should work correctly after dragging and dropping a column", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -359,16 +579,16 @@ test("should move first header row to last position on drag and drop", async () 
             <table class="table table-bordered o_table">
                 <tbody>
                     <tr>
-                        <th class="o_table_header">3</th>
-                        <th class="o_table_header">4</th>
+                        <th class="c o_table_header">3</th>
+                        <th class="d o_table_header">4</th>
                     </tr>
                     <tr class="">
                         <td class="e">5</td>
                         <td class="f">6</td>
                     </tr>
                     <tr>
-                        <td>[]1</td>
-                        <td>2</td>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
                     </tr>
                 </tbody>
             </table>
@@ -471,6 +691,261 @@ test("should move last row above the first header row on drag and drop", async (
             <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
         `)
     );
+});
+
+test("should not allow dropping a row inside a merged row", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                    </tr>
+                    <tr>
+                        <td rowspan="3" class="c">3</td>
+                        <td class="d">4</td>
+                    </tr>
+                    <tr>
+                        <td class="e">5</td>
+                    </tr>
+                    <tr>
+                        <td class="f">6</td>
+                    </tr>
+                    <tr>
+                        <td class="g">7</td>
+                        <td class="h">8</td>
+                    </tr>
+                </tbody>
+            </table>
+        `)
+    );
+
+    await expectElementCount(".o-we-table-menu", 0);
+
+    // 1) Drag and Drop between merged rows.
+
+    // Hover over the first row to trigger the row menu
+    await hover(el.querySelector("td.a"));
+    await waitFor("[data-type='row'].o-we-table-menu");
+    let rowMenu = document.querySelector("[data-type='row'].o-we-table-menu");
+    let rowMenuRect = rowMenu.getBoundingClientRect();
+    // Start long press on the row menu
+    await manuallyDispatchProgrammaticEvent(rowMenu, "pointerdown", {
+        clientX: rowMenuRect.x,
+        clientY: rowMenuRect.y + rowMenuRect.height / 2,
+    });
+
+    // Table drag-drop overlay activates after a 200ms long press.
+    // Wait 300ms to ensure reliability in tests.
+    await delay(300);
+    await expectElementCount(".o-we-table-drag-drop", 1);
+    let targeCell = el.querySelector("td.e");
+    let targetRow = targeCell.parentElement;
+    let targetRowRect = targetRow.getBoundingClientRect();
+    // Drag over the middle of a merged row (invalid drop position)
+    await manuallyDispatchProgrammaticEvent(targetRow, "pointermove", {
+        clientX: targetRowRect.x,
+        clientY: targetRowRect.y + targetRowRect.height / 2,
+    });
+
+    // No valid drop position should be shown
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                    </tr>
+                    <tr>
+                        <td rowspan="3" class="c">3</td>
+                        <td class="d">4</td>
+                    </tr>
+                    <tr>
+                        <td class="e">5</td>
+                    </tr>
+                    <tr>
+                        <td class="f">6</td>
+                    </tr>
+                    <tr>
+                        <td class="g">7</td>
+                        <td class="h">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+
+    // Release pointer: row should not move
+    await manuallyDispatchProgrammaticEvent(targetRow, "pointerup", {
+        clientX: targetRowRect.x,
+        clientY: targetRowRect.y + targetRowRect.height / 2,
+    });
+    await expectElementCount(".o-we-table-drag-drop", 0);
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                    </tr>
+                    <tr>
+                        <td rowspan="3" class="c">3</td>
+                        <td class="d">4</td>
+                    </tr>
+                    <tr>
+                        <td class="e">5</td>
+                    </tr>
+                    <tr>
+                        <td class="f">6</td>
+                    </tr>
+                    <tr>
+                        <td class="g">7</td>
+                        <td class="h">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+    await animationFrame();
+
+    // 2) Drag to boundary of merged row to move row
+
+    // Hover over the first row to trigger the row menu
+    await hover(el.querySelector("td.a"));
+    await waitFor("[data-type='row'].o-we-table-menu");
+    rowMenu = document.querySelector("[data-type='row'].o-we-table-menu");
+    rowMenuRect = rowMenu.getBoundingClientRect();
+    // Table drag-drop overlay activates after a 200ms long press.
+    // Wait 300ms to ensure reliability in tests.
+    await manuallyDispatchProgrammaticEvent(rowMenu, "pointerdown", {
+        clientX: rowMenuRect.x,
+        clientY: rowMenuRect.y + rowMenuRect.height / 2,
+    });
+    await delay(300);
+    await expectElementCount(".o-we-table-drag-drop", 1);
+    // Drag slightly past the bottom edge of the merged row.
+    targeCell = el.querySelector("td.f");
+    targetRow = targeCell.parentElement;
+    targetRowRect = targetRow.getBoundingClientRect();
+    await manuallyDispatchProgrammaticEvent(targetRow, "pointermove", {
+        clientX: targetRowRect.x,
+        clientY: targetRowRect.bottom + 1,
+    });
+
+    // Bottom border of merged row should highlight
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                    </tr>
+                    <tr>
+                        <td rowspan="3" class="c">3</td>
+                        <td class="d">4</td>
+                    </tr>
+                    <tr>
+                        <td class="e">5</td>
+                    </tr>
+                    <tr>
+                        <td class="f">6</td>
+                    </tr>
+                    <tr class="tr-highlight-top">
+                        <td class="g">7</td>
+                        <td class="h">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+
+    // Release pointer: row should move after merged row
+    await manuallyDispatchProgrammaticEvent(targetRow, "pointerup", {
+        clientX: targetRowRect.x,
+        clientY: targetRowRect.y + targetRowRect.height * 0.95,
+    });
+
+    await expectElementCount(".o-we-table-drag-drop", 0);
+    expect(getContent(el)).toBe(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td rowspan="3" class="c">3</td>
+                        <td class="d">4</td>
+                    </tr>
+                    <tr>
+                        <td class="e">5</td>
+                    </tr>
+                    <tr>
+                        <td class="f">6</td>
+                    </tr>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                    </tr>
+                    <tr class="">
+                        <td class="g">7</td>
+                        <td class="h">8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+});
+
+test("should not allow dragging a merged row", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+            <p><br></p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td class="a">[]1</td>
+                        <td class="b">2</td>
+                    </tr>
+                    <tr>
+                        <td rowspan="2" class="c">3</td>
+                        <td class="d">4</td>
+                    </tr>
+                    <tr>
+                        <td class="e">5</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>
+        `)
+    );
+
+    await expectElementCount(".o-we-table-menu", 0);
+    // Hover over a cell in the merged row
+    await hover(el.querySelector("td.c"));
+    await waitFor("[data-type='row'].o-we-table-menu");
+    const rowMenu = document.querySelector("[data-type='row'].o-we-table-menu");
+    const rowMenuRect = rowMenu.getBoundingClientRect();
+    // Start a long press on the merged row menu
+    await manuallyDispatchProgrammaticEvent(rowMenu, "pointerdown", {
+        clientX: rowMenuRect.x,
+        clientY: rowMenuRect.y + rowMenuRect.height / 2,
+    });
+    // Table drag-drop overlay activates after a 200ms long press.
+    // Wait 300ms to ensure reliability in tests.
+    await delay(300);
+    // Drag overlay should not appear for merged rows
+    await expectElementCount(".o-we-table-drag-drop", 0);
 });
 
 test("undo/redo should work correctly after dragging and dropping a row", async () => {
