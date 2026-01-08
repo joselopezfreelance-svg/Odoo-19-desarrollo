@@ -10,17 +10,6 @@ patch(Thread.prototype, {
     setup() {
         super.setup();
         this.livechat_operator_id = fields.One("res.partner");
-        this.chatbotTypingMessage = fields.One("mail.message", {
-            compute() {
-                if (this.channel?.chatbot) {
-                    return {
-                        id: -0.1 - this.id,
-                        thread: this,
-                        author_id: this.livechat_operator_id,
-                    };
-                }
-            },
-        });
         this.livechatWelcomeMessage = fields.One("mail.message", {
             compute() {
                 if (this.hasWelcomeMessage) {

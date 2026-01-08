@@ -14,7 +14,6 @@ declare module "models" {
     export interface Thread {
         _prevComposerDisabled: boolean;
         _toggleChatbot: boolean;
-        chatbotTypingMessage: Message;
         hasWelcomeMessage: Readonly<boolean>;
         isLastMessageFromCustomer: Readonly<boolean>;
         livechat_operator_id: ResPartner;
