@@ -367,7 +367,13 @@ describe("pos_store.js", () => {
         let grouped = store.productToDisplayByCateg;
         expect(grouped.length).toBe(1); // Only one group
         expect(grouped[0][0]).toBe("0");
+<<<<<<< 5528550cfd838588cb8e0661e3ec8da143ad0649
         expect(grouped[0][1].length).toBe(15); // 15 products in same group
+||||||| 090c5a4d55e3fcd1b2840bc8afaed49efc8745d4
+        expect(grouped[0][1].length).toBe(13);
+=======
+        expect(grouped[0][1].length).toBe(14);
+>>>>>>> ec79283851cd6061848e0dd9ab0154d514f0348b
 
         // Case 2: Grouping enabled
         store.config.iface_group_by_categ = true;
