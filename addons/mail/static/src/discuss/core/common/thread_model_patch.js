@@ -5,6 +5,7 @@ import { useSequential } from "@mail/utils/common/hooks";
 import { rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { createElementWithContent } from "@web/core/utils/html";
+import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
 
 const commandRegistry = registry.category("discuss.channel_commands");

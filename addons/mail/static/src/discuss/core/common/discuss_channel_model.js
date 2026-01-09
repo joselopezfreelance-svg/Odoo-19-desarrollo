@@ -123,7 +123,8 @@ export class DiscussChannel extends Record {
         return (
             !this.isTransient &&
             this.typesAllowingCalls.includes(this.channel_type) &&
-            !this.correspondent?.persona.eq(this.store.odoobot)
+            !this.correspondent?.persona.eq(this.store.odoobot) &&
+            !this.is_readonly
         );
     }
     canHide = fields.Attr(false, {
@@ -142,6 +143,8 @@ export class DiscussChannel extends Record {
     channel_name_member_ids = fields.Many("discuss.channel.member");
     /** @type {"chat"|"channel"|"group"|"livechat"|"whatsapp"|"ai_chat"|"ai_composer"} */
     channel_type;
+    /** @type boolean */
+    is_readonly = false;
     /** ⚠️ {@link AwaitChatHubInit} */
     chatWindow = fields.One("ChatWindow", {
         inverse: "channel",
@@ -771,6 +774,21 @@ export class DiscussChannel extends Record {
     /** @returns {import("models").ChannelMember[]} */
     _computeOfflineMembers() {
         return this.channel_member_ids.filter((member) => !member.isOnline);
+    }
+    get composerHidden() {
+        return (
+            this.channel?.is_readonly &&
+            !["admin", "owner"].includes(this.channel?.self_member_id?.channel_role)
+        );
+    }
+    get composerHiddenText() {
+        if (
+            this.channel?.is_readonly &&
+            !["admin", "owner"].includes(this.channel?.self_member_id?.channel_role)
+        ) {
+            return _t("This channel is read-only.");
+        }
+        return _t("You don't have permission to post messages in this channel.");
     }
 }
 

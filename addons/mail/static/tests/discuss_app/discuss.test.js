@@ -9,6 +9,7 @@ import {
     defineMailModels,
     editInput,
     focus,
+    hover,
     insertText,
     listenStoreFetch,
     onRpcBefore,
@@ -2591,4 +2592,85 @@ test("Show typing icon on group chat in sidebar", async () => {
     await contains(
         ".o-mail-DiscussSidebar-item .o-discuss-Typing-icon[title='Marc Demo is typing...']"
     );
+});
+
+test("Readonly channel member has bottom banner instead of composer", async () => {
+    const pyEnv = await startServer();
+    const adminPartnerId = pyEnv["res.partner"].create({ name: "Admin User" });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "General",
+        is_readonly: true,
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId, channel_role: "member" }),
+            Command.create({ partner_id: adminPartnerId, channel_role: "owner" }),
+        ],
+    });
+    await start();
+    await openDiscuss(channelId);
+    await contains(".o-mail-DiscussContent-core span:text('This is a read-only channel.'");
+    await contains(".o-mail-Composer", { count: 0 });
+});
+
+test("Readonly channel admin has composer", async () => {
+    const pyEnv = await startServer();
+    const adminPartnerId = pyEnv["res.partner"].create({ name: "Admin User" });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "General",
+        is_readonly: true,
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId, channel_role: "admin" }),
+            Command.create({ partner_id: adminPartnerId, channel_role: "owner" }),
+        ],
+    });
+    await start();
+    await openDiscuss(channelId);
+    await contains(".o-mail-Composer");
+    await contains(".o-mail-DiscussContent-core span:text('This is a read-only channel.')", {
+        count: 0,
+    });
+});
+
+test("Readonly channel reactions are disabled for members", async () => {
+    const pyEnv = await startServer();
+    const adminPartnerId = pyEnv["res.partner"].create({ name: "Admin User" });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "General",
+        is_readonly: true,
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId, channel_role: "member" }),
+            Command.create({ partner_id: adminPartnerId, channel_role: "owner" }),
+        ],
+    });
+    pyEnv["mail.message"].create({
+        body: "Welcome to the read-only channel!",
+        model: "discuss.channel",
+        res_id: channelId,
+    });
+    await start();
+    await openDiscuss(channelId);
+    await hover(".o-mail-Message");
+    await contains(".o-mail-Message button[title='Add a Reaction']");
+    await click(".o-mail-Message button[title='Expand']");
+    await contains(".o-mail-ActionList button[name='create-or-view-thread']");
+    await contains(".o-mail-ActionList button:text('Pin')", { count: 0 });
+    await contains(".o-mail-ActionList button:text('Reply')", { count: 0 });
+});
+
+test("Cannot call readonly channels", async () => {
+    const pyEnv = await startServer();
+    const adminPartnerId = pyEnv["res.partner"].create({ name: "Admin User" });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "General",
+        is_readonly: true,
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId, channel_role: "member" }),
+            Command.create({ partner_id: adminPartnerId, channel_role: "owner" }),
+        ],
+    });
+    await start();
+    await openDiscuss(channelId);
+    await contains(".o-mail-DiscussContent-header .o-mail-ActionList .o-mail-ActionList-group", {
+        count: 3,
+    });
+    await contains("button[title='Start Call']", { count: 0 });
 });

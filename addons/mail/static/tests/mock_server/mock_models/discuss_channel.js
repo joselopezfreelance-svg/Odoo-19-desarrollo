@@ -38,6 +38,7 @@ export class DiscussChannel extends models.ServerModel {
         compute: "_compute_channel_name_member_ids",
     });
     channel_type = fields.Generic({ default: "channel" });
+    is_readonly = fields.Boolean({ string: "Is Readonly" });
     discuss_category_id = fields.Many2one({
         relation: "discuss.category",
         string: "Discuss Category",
@@ -258,6 +259,7 @@ export class DiscussChannel extends models.ServerModel {
         return [
             "avatar_cache_key",
             "channel_type",
+            "is_readonly",
             "create_uid",
             "default_display_mode",
             "description",

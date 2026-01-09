@@ -74,6 +74,7 @@ class DiscussChannel(models.Model):
         ('channel', 'Channel'),
         ('group', 'Group')],
         string='Channel Type', required=True, default='channel', readonly=True, help="Chat is private and unique between 2 persons. Group is private among invited persons. Channel can be freely joined (depending on its configuration).")
+    is_readonly = fields.Boolean('Is Readonly', default=False, help="Non-admin members cannot post messages in a readonly channel.")
     is_editable = fields.Boolean('Is Editable', compute='_compute_is_editable')
     default_display_mode = fields.Selection(string="Default Display Mode", selection=[('video_full_screen', "Full screen video")], help="Determines how the channel will be displayed by default when opening it from its invitation link. No value means display text (no voice/video).")
     description = fields.Text('Description')
@@ -133,6 +134,10 @@ class DiscussChannel(models.Model):
     _group_public_id_check = models.Constraint(
         "CHECK (channel_type = 'channel' OR group_public_id IS NULL)",
         'Group authorization and group auto-subscription are only supported on channels.',
+    )
+    _readonly_must_be_channel = models.Constraint(
+        "CHECK (is_readonly = FALSE OR channel_type = 'channel')",
+        'Only channels can be readonly.',
     )
 
     # CONSTRAINTS
@@ -1006,6 +1011,8 @@ class DiscussChannel(models.Model):
             partner_ids = list(OrderedSet((partner_ids or []) + self.channel_member_ids.partner_id.ids))
         if partner_ids:
             kwargs["partner_ids"] = self._get_allowed_message_partner_ids(partner_ids)
+        if self._check_has_message_access("create", docid_msgs={self.id: [{'message_type': message_type}]}):
+            raise UserError(self.env._("You cannot post messages in a read-only channel."))
         # mail_post_autofollow=False is necessary to prevent adding followers
         # when using mentions in channels. Followers should not be added to
         # channels, and especially not automatically (because channel membership
@@ -1034,6 +1041,18 @@ class DiscussChannel(models.Model):
         # Don't call super in this override as we want to ignore the mail.thread behavior completely
         if not message.message_type == 'comment':
             raise UserError(_("Only messages type comment can have their content updated on model 'discuss.channel'"))
+
+    def _check_has_message_access(self, operation, docid_msgs):
+        if operation == "read":
+            return None
+        # sudo: discuss.channel.member - allowed to get its own member channel_role
+        return self.filtered(
+            lambda channel: channel.is_readonly
+            and (
+                channel.self_member_id.sudo().channel_role not in ("owner", "admin")
+                and any(msg.get("message_type") == "comment" for msg in docid_msgs[channel.id])
+            )
+        )
 
     def _create_attachments_for_post(self, values_list, extra_list):
         # Create voice metadata from meta information
@@ -1097,6 +1116,9 @@ class DiscussChannel(models.Model):
     # ------------------------------------------------------------
 
     def set_message_pin(self, message_id, pinned):
+        # sudo: acceptable to access the current user's member to check role
+        if self.is_readonly and self.self_member_id.sudo().channel_role not in ("owner", "admin"):
+            raise UserError(self.env._("You cannot pin messages in a read-only channel."))
         result = super().set_message_pin(message_id, pinned)
         if pinned and result:
             notification_text = '''
@@ -1209,6 +1231,7 @@ class DiscussChannel(models.Model):
         # sudo: discuss.category - guests can read categories of accessible channels
         res.one("discuss_category_id", "_store_category_fields", sudo=True)
         res.attr("channel_type")
+        res.attr("is_readonly", predicate=is_channel)
         res.attr("create_uid")
         res.many(
             "channel_member_ids",
@@ -1427,7 +1450,7 @@ class DiscussChannel(models.Model):
         return Store().add(self, "_store_open_chat_window_fields").get_client_action()
 
     @api.model
-    def _create_channel(self, name, group_id):
+    def _create_channel(self, name, group_id, is_readonly=False):
         """ Create a channel and add the current partner, broadcast it (to make the user directly
             listen to it when polling)
             :param name : the name of the channel to create
@@ -1438,6 +1461,7 @@ class DiscussChannel(models.Model):
         vals = {
             'channel_type': 'channel',
             'name': name,
+            'is_readonly': is_readonly,
         }
         new_channel = self.create(vals)
         group = self.env['res.groups'].search([('id', '=', group_id)]) if group_id else None
