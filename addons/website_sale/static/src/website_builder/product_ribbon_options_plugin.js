@@ -103,6 +103,8 @@ class ProductsRibbonOptionPlugin extends Plugin {
     }
 
     async _saveRibbons() {
+        this._ribbonIdMap ||= {};
+
         const originalIds = Object.keys(this.originalRibbons).map((id) => parseInt(id));
         const currentIds = this.ribbons.map((ribbon) => parseInt(ribbon.id));
         const created = this.ribbons.filter((ribbon) => !originalIds.includes(ribbon.id));
@@ -114,38 +116,21 @@ class ProductsRibbonOptionPlugin extends Plugin {
             const original = this.originalRibbons[ribbon.id];
             return Object.entries(ribbon).some(([key, value]) => value !== original[key]);
         });
-
-        const createdRibbonProms = [];
-        let createdRibbonIds;
-        if (created.length > 0) {
-            createdRibbonProms.push(
-                this.services.orm.create(
-                    'product.ribbon',
-                    created.map((ribbon) => {
-                        ribbon = Object.assign({}, ribbon);
-                        this.originalRibbons[ribbon.id] = ribbon;
-                        delete ribbon.id;
-                        return ribbon;
-                    })
-                ).then((ids) => (createdRibbonIds = ids))
+        if (created.length) {
+            const ids = await this.services.orm.create(
+                "product.ribbon",
+                created.map((ribbon) => {
+                    const data = { ...ribbon };
+                    delete data.id;
+                    return data;
+                })
             );
-        }
-        await Promise.all(createdRibbonProms);
-
-        const localToServer = Object.assign(
-            this.ribbonsObject,
-            Object.fromEntries(
-                created.map((ribbon, index) => [
-                    ribbon.id,
-                    { ...this.ribbonsObject[ribbon.id], id: createdRibbonIds[index] },
-                ])
-            ),
-            {
-                false: {
-                    id: "",
-                },
+            for (let i = 0; i < created.length; i++) {
+                const ribbon = created[i];
+                this._ribbonIdMap[ribbon.id] = ids[i];
+                this.originalRibbons[ribbon.id] = Object.assign({}, ribbon);
             }
-        );
+        }
 
         const proms = [];
         for (const ribbon of modified) {
@@ -156,8 +141,8 @@ class ProductsRibbonOptionPlugin extends Plugin {
                 position: ribbon.position,
                 style: ribbon.style,
             };
-            const serverId = localToServer[ribbon.id]?.id || ribbon.id;
-            proms.push(this.services.orm.write('product.ribbon', [serverId], ribbonData));
+            const serverId = this._ribbonIdMap[ribbon.id] || ribbon.id;
+            proms.push(this.services.orm.write("product.ribbon", [serverId], ribbonData));
             this.originalRibbons[ribbon.id] = Object.assign({}, ribbon);
         }
 
@@ -168,28 +153,25 @@ class ProductsRibbonOptionPlugin extends Plugin {
         await Promise.all(proms);
 
         // Building the final template to ribbon-id map so that we can remove duplicate entries
-        const finalTemplateRibbons = this.productTemplatesRibbons.reduce(
-            (acc, { templateId, ribbonId }) => {
-                acc[templateId] = ribbonId;
-                return acc;
-            }, {},
-        );
+        const finalTemplateRibbons = {};
+        for (const { templateId, ribbonId } of this.productTemplatesRibbons) {
+            finalTemplateRibbons[templateId] = ribbonId;
+        }
         // Inverting the relationship so that we have all templates that have the same ribbon to
         // reduce RPCs
         const ribbonTemplates = {};
         for (const [templateId, ribbonId] of Object.entries(finalTemplateRibbons)) {
-            const rid = ribbonTemplates[ribbonId] ||= [];
+            const serverId = ribbonId === false ? false : this._ribbonIdMap[ribbonId] || ribbonId;
+            const rid = (ribbonTemplates[serverId] ||= []);
             rid.push(parseInt(templateId));
         }
 
         const promises = [];
-        for (const ribbonId in ribbonTemplates) {
-            const templateIds = ribbonTemplates[ribbonId];
-            const parsedId = parseInt(ribbonId);
-            const validRibbonId = currentIds.includes(parsedId) ? ribbonId : false;
+        for (const [ribbonIdStr, templateIds] of Object.entries(ribbonTemplates)) {
+            const ribbonId = ribbonIdStr === "false" ? false : parseInt(ribbonIdStr);
             promises.push(
-                this.services.orm.write('product.template', templateIds, {
-                    website_ribbon_id: localToServer[validRibbonId]?.id || false,
+                this.services.orm.write("product.template", templateIds, {
+                    website_ribbon_id: ribbonId,
                 })
             );
         }
@@ -236,8 +218,8 @@ class ProductsRibbonOptionPlugin extends Plugin {
                 templateId = templateElement ? parseInt(templateElement.getAttribute('data-oe-id')) : null;
             }
             if (templateId && !isNaN(templateId)) {
-                this.productTemplatesRibbons.push({
-                    templateId: templateId,
+                this.addProductTemplatesRibbons({
+                    templateId,
                     ribbonId: false,
                 });
             }
@@ -250,8 +232,16 @@ class ProductsRibbonOptionPlugin extends Plugin {
     setProductTemplateID(id) {
         this.productTemplateID = id
     }
-    addProductTemplatesRibbons(value) {
-        this.productTemplatesRibbons.push(value);
+    addProductTemplatesRibbons({ templateId, ribbonId }) {
+        // Ensure one entry per template
+        const index = this.productTemplatesRibbons.findIndex(
+            (entry) => entry.templateId === templateId
+        );
+        if (index !== -1) {
+            this.productTemplatesRibbons[index].ribbonId = ribbonId;
+        } else {
+            this.productTemplatesRibbons.push({ templateId, ribbonId });
+        }
     }
     getRibbonsObject() {
         return this.ribbonsObject;
@@ -376,16 +366,15 @@ class ModifyRibbonAction extends BuilderAction {
         const isPreviewMode = this.dependencies.history.getIsPreviewing();
         const ribbonEl = editingElement.querySelector('.o_ribbons')
         const setting = params.mainParam;
-        let ribbonId = parseInt(ribbonEl.dataset.ribbonId);
+        const ribbonId = parseInt(ribbonEl.dataset.ribbonId);
         const previousRibbon = this.ribbonOptions.getRibbonsObject()[ribbonId];
-        this.ribbonOptions.setRibbonObject(ribbonId, {...previousRibbon, [setting]: value});
+        this.ribbonOptions.setRibbonObject(ribbonId, { ...previousRibbon, [setting]: value });
+        this.ribbonOptions.setRibbon(ribbonId, { ...previousRibbon, [setting]: value });
         const res = await this.ribbonOptions._setRibbon(
             ribbonEl,
             { ...previousRibbon, [setting]: value },
             !isPreviewMode
         );
-        ribbonId = parseInt(ribbonEl.dataset.ribbonId);
-        this.ribbonOptions.setRibbon(ribbonId, { ...previousRibbon, [setting]: value });
         if(isPreviewMode){
             this.ribbonOptions.setRibbonObject(ribbonId, previousRibbon);
             this.ribbonOptions.setRibbon(ribbonId, previousRibbon);
