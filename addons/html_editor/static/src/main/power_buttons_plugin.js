@@ -181,13 +181,29 @@ export class PowerButtonsPlugin extends Plugin {
         overlayStyles.left = "0px";
         const buttonsRect = this.powerButtonsContainer.getBoundingClientRect();
         const placeholderWidth = this.getPlaceholderWidth(block) + 20;
+        let iframeRect = { top: 0, left: 0 };
+        let frameElement;
+        try {
+            frameElement = this.document.defaultView.frameElement;
+        } catch {
+            // We don't access the frameElement if we don't have access to it.
+            // (i.e. iframe origin or sandbox restriction)
+        }
+        if (frameElement) {
+            iframeRect = frameElement.getBoundingClientRect();
+        }
         if (direction === "rtl") {
             overlayStyles.left =
-                blockRect.right - buttonsRect.width - buttonsRect.x - placeholderWidth + "px";
+                blockRect.right -
+                buttonsRect.width -
+                (buttonsRect.x - iframeRect.left) -
+                placeholderWidth +
+                "px";
         } else {
-            overlayStyles.left = blockRect.left - buttonsRect.x + placeholderWidth + "px";
+            overlayStyles.left =
+                blockRect.left - (buttonsRect.x - iframeRect.left) + placeholderWidth + "px";
         }
-        overlayStyles.top = blockRect.top - buttonsRect.top + "px";
+        overlayStyles.top = blockRect.top - (buttonsRect.top - iframeRect.top) + "px";
         overlayStyles.height = blockRect.height + "px";
     }
 
