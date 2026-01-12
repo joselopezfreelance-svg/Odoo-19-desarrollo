@@ -165,7 +165,7 @@ export class Domain {
     }
 
     /**
-     * @param {Object} context
+     * @param {Object?} context
      * @returns {DomainListRepr}
      */
     toList(context) {
