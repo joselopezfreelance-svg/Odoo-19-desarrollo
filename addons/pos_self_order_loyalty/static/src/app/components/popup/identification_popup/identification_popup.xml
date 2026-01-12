@@ -12,7 +12,12 @@
                             <div class="mt-4 mt-lg-5 text-center fs-2">
                                 Scan or fill in customer barcode to identify yourself
                             </div>
-                            <input type="number" t-model="this.state.code" class="form-control px-3 mb-4 mb-lg-5 rounded-4 bg-white shadow-sm mt-2" inputmode="numeric" pattern="[0-9]+" placeholder="04224876516273" />
+                            <div class="d-flex flex-row px-3 mb-4 mb-lg-5 mt-2 gap-2 justify-content-center">
+                                <input type="number" t-model="this.state.code" class="form-control w-100 w-lg-50 rounded-4 bg-white shadow-sm" inputmode="numeric" pattern="[0-9]+" placeholder="04224876516273" />
+                                <button t-if="this.selfOrder.config.self_ordering_mode === 'mobile'" class="btn btn-secondary mobile-scanner px-4" t-on-click.stop="() => this.openMobileScanner()">
+                                    <i class="fa fa-barcode" aria-hidden="true"></i>
+                                </button>
+                            </div>
                             <div class="d-grid d-md-flex flex-wrap justify-content-md-center gap-2 gap-md-3">
                                 <button type="button" class="btn btn-secondary kiosk-p-btn-lg popup_button" t-on-click.stop="() => this.props.close()">Discard</button>
                                 <button type="button" class="btn btn-primary kiosk-p-btn-lg popup_button" t-on-click.stop="() => this.confirm()">Validate</button>

@@ -233,16 +233,48 @@ export class SelfOrder extends Reactive {
         return { show: false, selectedCombos };
     }
 
+    selectProduct(product, animationFunction = () => {}, lineOptions = {}) {
+        if (product.isCombo()) {
+            const { show, selectedCombos } = this.showComboSelectionPage(product);
+            if (show) {
+                this.router.navigate("combo_selection", { id: product.id, opts: lineOptions });
+            } else {
+                animationFunction();
+                this.addToCart(
+                    product,
+                    1,
+                    "",
+                    {},
+                    {},
+                    selectedCombos.map((combo) => ({
+                        ...combo,
+                        qty: 1,
+                    })),
+                    lineOptions
+                );
+            }
+        } else if (product.isConfigurable()) {
+            this.router.navigate("product", { id: product.id, opts: lineOptions });
+        } else {
+            if (!this.ordering) {
+                return;
+            }
+            animationFunction();
+            this.addToCart(product, 1, lineOptions);
+        }
+    }
+
     async addToCart(
         productTemplate,
         qty,
         customer_note,
         selectedValues = {},
         customValues = {},
-        comboValues = {}
+        comboValues = {},
+        opts = {}
     ) {
         const product = productTemplate.product_variant_ids[0];
-        const values = getOrderLineValues(
+        let values = getOrderLineValues(
             this,
             productTemplate,
             qty,
@@ -251,6 +283,7 @@ export class SelfOrder extends Reactive {
             customValues,
             comboValues
         );
+        values = { ...values, ...opts };
         const newLine = this.models["pos.order.line"].create(values);
         newLine.full_product_name = constructFullProductName(
             newLine,

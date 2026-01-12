@@ -10,7 +10,9 @@ import { useStickyTitleObserver } from "@pos_self_order/app/utils/sticky_title_o
 
 export class ComboPage extends Component {
     static template = "pos_self_order.ComboPage";
-    static props = ["productTemplate"];
+    static props = {
+        productTemplate: Object,
+    };
     static components = {
         AttributeSelection,
         Stepper,

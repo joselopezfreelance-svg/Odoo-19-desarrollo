@@ -8,6 +8,9 @@
     "assets": {
         "pos_self_order.assets": [
             "pos_self_order_loyalty/static/src/**/*",
+            "web/static/src/core/barcode/**/*",
+            "pos_loyalty/static/src/app/models/**/*",
+            ('remove', "pos_loyalty/static/src/app/models/data_service_options.js"),
         ],
     },
     "author": "Odoo S.A.",

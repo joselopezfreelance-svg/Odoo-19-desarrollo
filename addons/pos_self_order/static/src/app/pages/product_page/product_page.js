@@ -8,7 +8,9 @@ import { useStickyTitleObserver } from "@pos_self_order/app/utils/sticky_title_o
 export class ProductPage extends Component {
     static template = "pos_self_order.ProductPage";
     static components = { AttributeSelection };
-    static props = ["productTemplate"];
+    static props = {
+        productTemplate: Object,
+    };
 
     setup() {
         this.selfOrder = useSelfOrder();
@@ -131,15 +133,21 @@ export class ProductPage extends Component {
         if (!this.isAddToCartEnabled()) {
             return;
         }
-        this.selfOrder.addToCart(
-            this.props.productTemplate,
-            this.state.qty,
-            "",
-            this.getSelectedAttributesValues(),
-            this.state.selectedValues[this.productTemplate.id]?.getAllCustomValues()
-        );
+        this.selfOrder.addToCart(...this.addToOrderProps);
 
         this.goBack();
+    }
+
+    get addToOrderProps() {
+        return {
+            productTmpl: this.props.productTemplate,
+            qty: this.state.qty,
+            customer_note: "",
+            selectedValues: this.getSelectedAttributesValues(),
+            customValues: this.state.selectedValues[this.productTemplate.id]?.getAllCustomValues(),
+            comboValues: {},
+            opts: {},
+        };
     }
 
     goBack() {

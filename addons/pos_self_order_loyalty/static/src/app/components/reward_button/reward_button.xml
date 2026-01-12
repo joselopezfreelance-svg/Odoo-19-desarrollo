@@ -3,7 +3,12 @@
     <t t-name="pos_self_order_loyalty.RewardButton">
         <button class="btn btn-secondary btn-lg d-flex align-items-center gap-2 btn-reward px-3 text-nowrap py-0" t-att-class="{'text-bg-info': this.router.activeSlot === 'cart'}" t-on-click.stop="clickRewardButton">
             <t t-if="this.router.activeSlot === 'cart'">
-                <span class="fs-3">Apply Rewards</span>
+                <t t-if="ui.isSmall">
+                    <i class="fa fa-gift" aria-hidden="true"/>
+                </t>
+                <t t-else="">
+                    <span class="fs-3">Apply Rewards</span>
+                </t>
             </t>
             <t t-else="">
                 <i class="fa fa-gift" aria-hidden="true"/>

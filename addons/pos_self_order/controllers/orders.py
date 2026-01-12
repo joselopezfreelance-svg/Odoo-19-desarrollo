@@ -289,11 +289,3 @@ class PosSelfOrderController(http.Controller):
     def pos_ping(self, access_token):
         self._verify_pos_config(access_token, check_active_session=False)
         return {'response': 'pong'}
-
-    @http.route('/pos-self-order/get-partner-by-barcode', auth='public', type='jsonrpc', website=True)
-    def get_partner(self, access_token, partner_barcode):
-        pos_config = self._verify_pos_config(access_token)
-        partner = pos_config.env['res.partner'].search([('barcode', '=', partner_barcode)], limit=1)
-        return {
-            'res.partner': pos_config.env['res.partner']._load_pos_self_data_read(partner, pos_config) if len(partner) else [],
-        }

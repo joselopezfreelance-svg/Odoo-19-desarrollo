@@ -10,8 +10,24 @@
                                 <i class="fa fa-gift" aria-hidden="true"/>
                             </div>
                             <button type="button" class="position-absolute top-0 end-0 p-3 btn-close" t-on-click.stop="() => this.props.close()"></button>
-                            <div class="mt-4 mt-lg-5 text-center fs-2">
-                                Rewards here
+                            <div class="mt-4 d-flex flex-column align-items-center gap-2">
+                                <h1>Choose your reward</h1>
+                                <div t-foreach="programs" t-as="program" t-key="program.id" class="d-flex flex-column align-items-center gap-2">
+                                    <t t-set="rewards" t-value="getRewards(program)"/>
+                                    <t t-set="program_points" t-value="getProgramPoints(program)"/>
+                                    <div class="d-flex gap-2 align-items-center justify-content-between w-100">
+                                        <h2 t-esc="program.name"/>
+                                        <h3 t-esc="getProgramPointsString(program)"/>
+                                    </div>
+                                    <button t-foreach="rewards" t-as="reward" t-key="reward_index" t-on-click.stop="() => this.confirm(reward)" t-att-disabled="program_points &lt; reward.required_points" class="d-flex align-items-center justify-content-between btn btn-lg btn-outline-secondary w-100 p-3 text-start">
+                                        <div class="ratio ratio-1x1 me-3" style="width: 40px" t-if="reward.image">
+                                            <img class="rounded-3" t-att-src="reward.image"/>
+                                        </div>
+                                        <div class="d-flex flex-column">
+                                            <span t-esc="reward.description" t-if="reward.description" />
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>

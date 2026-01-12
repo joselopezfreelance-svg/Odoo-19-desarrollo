@@ -27,6 +27,11 @@ export class RewardButton extends Component {
             return;
         }
         // Open reward popup
-        this.dialog.add(SelectRewardPopup, {});
+        this.dialog.add(SelectRewardPopup, {
+            confirm: async (reward) => {
+                await this.selfOrder.applyReward(reward);
+            },
+            rewardType: "product",
+        });
     }
 }

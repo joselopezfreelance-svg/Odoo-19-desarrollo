@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="pos_self_order_loyalty.CartPage" t-inherit="pos_self_order.CartPage" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_self_cart_page')]//div[hasclass('o_self_footer')]/div[hasclass('o_self_container')]" position="attributes">
+            <attribute name="class" add="d-flex flex-row align-items-end" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_self_cart_page')]//div[hasclass('o_self_footer')]//div[hasclass('order-price')]" position="before">
+            <div class="flex-grow-1 px-2">
+                <span class="fw-bolder">Loyalty Points</span>
+                <span>10000 pts</span>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('o_self_cart_page')]//div[hasclass('order_not_container')]" position="after">
+            <div class="container o_self_container order_discount_container">
+                <hr/>
+                <div class="d-flex justify-content-between"
+                    t-on-click="() => (this.state.showCode = !this.state.showCode)">
+                    <div class="d-flex align-items-center">
+                        <i class="fa fa-gift-o p-1"/>
+                        <span class="fw-bolder" style="font-size: 1.1rem;">
+                            Add a discount code
+                        </span>
+                    </div>
+                    <div class="py-1 px-2">
+                        <i t-attf-class="fa {{ this.state.showCode ? 'fa-chevron-up' : 'fa-chevron-down' }}"/>
+                    </div>
+                </div>
+                <t t-if="this.state.showCode">
+                    <input type="text"
+                        class="form-control bg-white rounded-4 mt-1"
+                        t-model="this.state.couponCode"
+                        t-on-keydown="onKeydownCouponInput"
+                        placeholder="Enter your code"
+                    />
+                    <i t-if="this.applyCouponCode.status == 'loading'" class="fa fa-spinner fa-spin"/>
+                </t>
+            </div>
+        </xpath>
+    </t>
+</templates>
