@@ -913,6 +913,7 @@ export class PosStore extends WithLazyGetterTrap {
             return;
         }
 
+<<<<<<< a180d09aaf0661483670a79deedc3223a0b6e621
         const pack_lot_ids = await this.configureNewOrderLine(
             productTemplate,
             vals,
@@ -921,6 +922,138 @@ export class PosStore extends WithLazyGetterTrap {
             options,
             configure
         );
+||||||| 1ac7834a9b9d07760700f6d7c73dfe270a247752
+        // In the case of a product with tracking enabled, we need to ask the user for the lot/serial number.
+        // It will return an instance of pos.pack.operation.lot
+        // ---
+        // This actions cannot be handled inside pos_order.js or pos_order_line.js
+        const code = opts.code;
+        let pack_lot_ids = {};
+        if (values.product_tmpl_id.isTracked() && (configure || code)) {
+            const packLotLinesToEdit =
+                (!values.product_tmpl_id.isAllowOnlyOneLot() &&
+                    this.getOrder()
+                        .getOrderlines()
+                        .filter((line) => !line.getDiscount())
+                        .find((line) => line.product_id.id === values.product_id.id)
+                        ?.getPackLotLinesToEdit()) ||
+                [];
+
+            // if the lot information exists in the barcode, we don't need to ask it from the user.
+            if (code && code.type === "lot") {
+                // consider the old and new packlot lines
+                const modifiedPackLotLines = Object.fromEntries(
+                    packLotLinesToEdit.filter((item) => item.id).map((item) => [item.id, item.text])
+                );
+                const newPackLotLines = [{ lot_name: code.code }];
+                pack_lot_ids = { modifiedPackLotLines, newPackLotLines };
+            } else {
+                pack_lot_ids = await this.editLots(values.product_id, packLotLinesToEdit);
+            }
+
+            if (!pack_lot_ids) {
+                return;
+            } else {
+                const packLotLine = pack_lot_ids.newPackLotLines;
+                values.pack_lot_ids = packLotLine.map((lot) => ["create", lot]);
+            }
+        }
+
+        // In case of clicking a product with tracking weight enabled a popup will be shown to the user
+        // It will return the weight of the product as quantity
+        // ---
+        // This actions cannot be handled inside pos_order.js or pos_order_line.js
+        if (values.product_tmpl_id.to_weight && this.config.iface_electronic_scale && configure) {
+            if (values.product_tmpl_id.isScaleAvailable) {
+                const decimalAccuracy = this.models["decimal.precision"].find(
+                    (dp) => dp.name === "Product Unit"
+                ).digits;
+                this.scale.setProduct(
+                    values.product_id,
+                    decimalAccuracy,
+                    values.product_id.getTaxDetails().total_included
+                );
+                const weight = await this.weighProduct();
+                if (weight) {
+                    values.qty = weight;
+                } else if (weight !== null) {
+                    return;
+                }
+            } else {
+                await values.product_tmpl_id._onScaleNotAvailable();
+            }
+        }
+=======
+        // In the case of a product with tracking enabled, we need to ask the user for the lot/serial number.
+        // It will return an instance of pos.pack.operation.lot
+        // ---
+        // This actions cannot be handled inside pos_order.js or pos_order_line.js
+        const code = opts.code;
+        let pack_lot_ids = {};
+        if (values.product_tmpl_id.isTracked() && (configure || code)) {
+            const packLotLinesToEdit =
+                (!values.product_tmpl_id.isAllowOnlyOneLot() &&
+                    this.getOrder()
+                        .getOrderlines()
+                        .filter((line) => !line.getDiscount())
+                        .find((line) => line.product_id.id === values.product_id.id)
+                        ?.getPackLotLinesToEdit()) ||
+                [];
+
+            // if the lot information exists in the barcode, we don't need to ask it from the user.
+            if (code && code.type === "lot") {
+                // consider the old and new packlot lines
+                const modifiedPackLotLines = Object.fromEntries(
+                    packLotLinesToEdit.filter((item) => item.id).map((item) => [item.id, item.text])
+                );
+                const newPackLotLines = [{ lot_name: code.code }];
+                pack_lot_ids = { modifiedPackLotLines, newPackLotLines };
+            } else {
+                pack_lot_ids = await this.editLots(values.product_id, packLotLinesToEdit);
+            }
+
+            if (!pack_lot_ids) {
+                return;
+            } else {
+                const packLotLine = pack_lot_ids.newPackLotLines;
+                values.pack_lot_ids = packLotLine.map((lot) => ["create", lot]);
+            }
+        }
+
+        // In case of clicking a product with tracking weight enabled a popup will be shown to the user
+        // It will return the weight of the product as quantity
+        // ---
+        // This actions cannot be handled inside pos_order.js or pos_order_line.js
+        if (values.product_tmpl_id.to_weight && this.config.iface_electronic_scale && configure) {
+            if (values.product_tmpl_id.isScaleAvailable) {
+                const decimalAccuracy = this.models["decimal.precision"].find(
+                    (dp) => dp.name === "Product Unit"
+                ).digits;
+
+                const overridedValues = {};
+                if (order.pricelist_id) {
+                    overridedValues.pricelist = order.pricelist_id;
+                }
+                if (order.fiscal_position_id) {
+                    overridedValues.fiscalPosition = order.fiscal_position_id;
+                }
+
+                this.scale.setProduct(
+                    values.product_id,
+                    decimalAccuracy,
+                    values.product_id.getTaxDetails({ overridedValues }).total_included
+                );
+                const weight = await this.weighProduct();
+                if (weight) {
+                    values.qty = weight;
+                } else if (weight !== null) {
+                    return;
+                }
+            } else {
+                await values.product_tmpl_id._onScaleNotAvailable();
+            }
+        }
+>>>>>>> 2e09fba02790703e4aefaef199c1955739b22e00
 
         // Handle price unit
         this.handlePriceUnit(values, order, vals.price_unit);
