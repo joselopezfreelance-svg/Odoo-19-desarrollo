@@ -10,6 +10,7 @@ import { domainFromTree } from "@web/core/tree_editor/domain_from_tree";
 import { user } from "@web/core/user";
 import { groupBy, sortBy } from "@web/core/utils/arrays";
 import { deepCopy } from "@web/core/utils/objects";
+import { encodeUrlSearchParams, decodeUrlSearchParams } from "@web/core/utils/urls";
 import { router } from "@web/core/browser/router";
 import { SearchArchParser } from "./search_arch_parser";
 import {
@@ -1173,7 +1174,7 @@ export class SearchModel extends EventBus {
             return;
         }
         try {
-            const decodedDomain = decodeURIComponent(domain);
+            const decodedDomain = decodeUrlSearchParams(domain);
             this.createNewFilters([
                 {
                     description: "Shared",
@@ -1192,7 +1193,7 @@ export class SearchModel extends EventBus {
      */
     _createUrlGroupBy(groupBy) {
         try {
-            const decodedGroupBys = groupBy ? JSON.parse(decodeURIComponent(groupBy)) : [];
+            const decodedGroupBys = groupBy ? JSON.parse(decodeUrlSearchParams(groupBy)) : [];
             for (const raw of decodedGroupBys) {
                 const [field, sub] = raw.split(":"); // eg. grouping on "dateorder:quarter"
                 const found = Object.values(this.searchItems).find(
@@ -1238,13 +1239,13 @@ export class SearchModel extends EventBus {
 
         const queryParts = [];
         if (domain && domain !== "[]") {
-            queryParts.push(`domain=${encodeURIComponent(domain)}`);
+            queryParts.push(`domain=${encodeUrlSearchParams(domain)}`);
         }
         if (groupBys && groupBys.length > 0) {
-            queryParts.push(`groupBy=${encodeURIComponent(JSON.stringify(groupBys))}`);
+            queryParts.push(`groupBy=${encodeUrlSearchParams(JSON.stringify(groupBys))}`);
         }
         if (orderBy && orderBy.length > 0) {
-            queryParts.push(`orderBy=${encodeURIComponent(JSON.stringify(orderBy))}`);
+            queryParts.push(`orderBy=${encodeUrlSearchParams(JSON.stringify(orderBy))}`);
         }
         return queryParts.join("&")
     }

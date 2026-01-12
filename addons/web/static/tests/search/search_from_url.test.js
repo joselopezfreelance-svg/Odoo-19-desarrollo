@@ -35,7 +35,7 @@ const { ResCompany, ResPartner, ResUsers } = webModels;
 defineModels({ MockPurchaseOrders, ResCompany, ResPartner, ResUsers });
 
 test("URL with single filter creates filter with domain", async () => {
-    redirect("?domain=%5B(%22state%22%2C%20%22%3D%22%2C%20%22sent%22)%5D");
+    redirect("?domain=0('state'*E*'sent')1");
     const searchBar = await mountWithSearch(SearchBar, { resModel: "mock.purchase.order" });
 
     expect(`.o_searchview .o_searchview_facet`).toHaveCount(1);
@@ -52,7 +52,7 @@ test("URL with single filter creates filter with domain", async () => {
 
 test.tags("desktop"); // List view arch hides search Bar on mobile (but not mountWith)
 test("URL with single filter triggers RPC and filters record list", async () => {
-    redirect("?domain=%5B(%22state%22%2C%20%22%3D%22%2C%20%22sent%22)%5D");
+    redirect("?domain=0('state'*E*'sent')1");
     // In this test we focus on the RPC which is triggered by mounting a view list
     let expectedDomain = [["state", "=", "sent"]];
     onRpc(async (params) => {
@@ -75,16 +75,14 @@ test("URL with single filter triggers RPC and filters record list", async () => 
     expect(`.o_list_table .o_data_cell`).toHaveCount(3);
 });
 
-test("URL with multiple filters (incl. custom) creates shared filter", async () => {
-    redirect(
-        "?domain=%5B%22%26%22%2C%20(%22state%22%2C%20%22%3D%22%2C%20%22sent%22)%2C%20(%22partner_id%22%2C%20%22ilike%22%2C%20%22John Doe%22)%5D"
-    );
+test("URL with multiple filters creates shared filter", async () => {
+    redirect("?domain=0A*('state'*E*'sent')*('partner_id'*'ilike'*'can~Q~t%20stop')1");
     const searchBar = await mountWithSearch(SearchBar, { resModel: "mock.purchase.order" });
     expect(`.o_searchview .o_searchview_facet`).toHaveCount(1); // Only show 1 "shared filter"
     expect(searchBar.env.searchModel.domain).toEqual([
         "&",
         ["state", "=", "sent"],
-        ["partner_id", "ilike", "John Doe"],
+        ["partner_id", "ilike", "can't stop"], // Makes sure there is a logic for escaping single quotes inside ilikes
     ]);
     // Also check that the search item has the correct domain (so user can edit it by clicking on it)
     const shared = searchBar.env.searchModel.getSearchItems(
@@ -93,12 +91,12 @@ test("URL with multiple filters (incl. custom) creates shared filter", async () 
     expect(new Domain(shared.domain).toList()).toEqual([
         "&",
         ["state", "=", "sent"],
-        ["partner_id", "ilike", "John Doe"],
+        ["partner_id", "ilike", "can't stop"],
     ]);
 });
 
 test("URL with single existing groupBy activates it", async () => {
-    redirect("?groupBy=%5B%22partner_id%22%5D");
+    redirect("?groupBy=0'partner_id'1");
     const searchBar = await mountWithSearch(SearchBar, {
         resModel: "mock.purchase.order",
         searchMenuTypes: ["groupBy"],
@@ -109,7 +107,7 @@ test("URL with single existing groupBy activates it", async () => {
 });
 
 test("URL with multiple groupBy (incl. custom), creates and activates single groupBy", async () => {
-    redirect("?groupBy=%5B%22state%22%2C%22partner_id%22%5D");
+    redirect("?groupBy=0'state'*'partner_id'1");
     const searchBar = await mountWithSearch(SearchBar, {
         resModel: "mock.purchase.order",
         searchMenuTypes: ["groupBy"],
@@ -124,7 +122,7 @@ test("URL with multiple groupBy (incl. custom), creates and activates single gro
 });
 
 test("URL groupBy with sub-items activated", async () => {
-    redirect("?groupBy=%5B%22date_order%3Ayear%22%5D");
+    redirect("?debug=1&view_type=pivot&groupBy=0'date_order%3Ayear'1");
     const searchBar = await mountWithSearch(SearchBar, {
         resModel: "mock.purchase.order",
         searchMenuTypes: ["groupBy"],
@@ -134,9 +132,7 @@ test("URL groupBy with sub-items activated", async () => {
 });
 
 test("URL with groupBy and orderBy activates ordered groupBy", async () => {
-    redirect(
-        "?groupBy=%5B%22partner_id%22%5D&orderBy=%5B%7B%22name%22%3A%22__count%22%2C%22asc%22%3Afalse%7D%5D"
-    );
+    redirect("?groupBy=0'partner_id'1&orderBy=02'name'4'__count'*'asc'4false31");
     const searchBar = await mountWithSearch(SearchBar, {
         resModel: "mock.purchase.order",
         searchMenuTypes: ["groupBy"],
@@ -150,7 +146,7 @@ test("URL with groupBy and orderBy activates ordered groupBy", async () => {
 
 test("URL with filter + groupBy + orderBy activates filters", async () => {
     const url =
-        "?domain=%5B(%22state%22%2C%20%22%3D%22%2C%20%22sent%22)%5D&groupBy=%5B%22partner_id%22%5D&orderBy=%5B%7B%22name%22%3A%22__count%22%2C%22asc%22%3Atrue%7D%5D";
+        "?domain=0('state'*E*'sent')1&groupBy=0'partner_id'1&orderBy=02'name'4'__count'*'asc'4true31";
     redirect(url);
 
     const searchBar = await mountWithSearch(SearchBar, {

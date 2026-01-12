@@ -167,3 +167,77 @@ export function compareUrls(_url1, _url2) {
         url1.hash === url2.hash
     );
 }
+
+/**
+ *  Replaces characters outside single quotes using an even lookahead.
+ *  eg. replace "A" with "B":  ZA --> ZB, Z'A' --> Z'A', Z'A'A' --> Z'A'B'
+ *  Make sure to remove single quote (like "can't") from the string
+ *
+ *  @param {string} str string to replace from
+ *  @param {Array<[RegExp, string]} rules [["regexp to match", "replacement"], ...]
+ *  @returns {string}
+ */
+function replaceOutsideSingleQuotes(str, rules) {
+    const lookahead = String.raw`(?=(?:[^']*'[^']*')*[^']*$)`;
+    for (const [re, to] of rules) {
+        str = str.replace(new RegExp(re.source + lookahead, "g"), to);
+    }
+    return str;
+}
+
+/**
+ * Transforms searchModel parameters into an URL-friendly format,
+ * replacing reserved url char to avoid long and unreadable urls.
+ *
+ * @param {string} filterExpression eg. '[("state", "=", "sent")]'
+ * @returns {string} encoded param eg. "0('state'*E*'sent')1"
+ */
+export function encodeUrlSearchParams(filterExpression) {
+    filterExpression = filterExpression
+        .replace(/"&"/g, "A")
+        .replace(/"\|"/g, "O")
+        .replace(/"="/g, "E")
+        .replace(/">="/g, "G")
+        .replace(/"<="/g, "L")
+        .replace(/"!="/g, "N")
+        .replace(/'/g, "~Q~")
+        .replace(/"/g, "'");
+    filterExpression = replaceOutsideSingleQuotes(filterExpression, [
+        [/\s+/, ""],
+        [/,/, "*"],
+        [/\[/, "0"],
+        [/\]/, "1"],
+        [/{/, "2"],
+        [/}/, "3"],
+        [/:/, "4"],
+    ]);
+    return encodeURIComponent(filterExpression);
+}
+
+/**
+ * Reverses the transformations applied by encodeUrlSearchParams.
+ *
+ * @param {string} filterExpression encoded parameter eg. "0('state'*E*'sent')1"
+ * @returns {string} decoded param
+ */
+export function decodeUrlSearchParams(filterExpression) {
+    filterExpression = decodeURIComponent(filterExpression);
+    filterExpression = replaceOutsideSingleQuotes(filterExpression, [
+        [/\*/, ","],
+        [/0/, "["],
+        [/1/, "]"],
+        [/2/, "{"],
+        [/3/, "}"],
+        [/4/, ":"],
+        [/A/, '"&"'],
+        [/O/, '"|"'],
+        [/E/, '"="'],
+        [/G/, '">="'],
+        [/L/, '"<="'],
+        [/N/, '"!="'],
+    ]);
+    filterExpression = filterExpression.replace(/'/g, '"'); // Single quotes allowed but not double quotes
+    filterExpression = filterExpression.replace(/~Q~/g, "'");
+
+    return filterExpression;
+}
