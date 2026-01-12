@@ -184,6 +184,12 @@
             .fc-popover-body {
                 max-height: 500px;
                 overflow: auto;
+
+                .fc-daygrid-event {
+                    font-size: 0.95em;
+                    margin: 1px;
+                    padding: 1px;
+                }
             }
 
             &.o_calendar_disabled {
