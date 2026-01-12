@@ -1,14 +1,17 @@
-import { Component, useState } from "@odoo/owl";
+import { Component, useState, markup } from "@odoo/owl";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { PropertiesGroupByItem } from "@web/search/properties_group_by_item/properties_group_by_item";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { registry } from "@web/core/registry";
 import { sortBy } from "@web/core/utils/arrays";
 import { useBus, useService } from "@web/core/utils/hooks";
+import { useCommand } from "@web/core/commands/command_hook";
 import { AccordionItem } from "@web/core/dropdown/accordion_item";
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { CustomGroupByItem } from "@web/search/custom_group_by_item/custom_group_by_item";
 import { CheckboxItem } from "@web/core/dropdown/checkbox_item";
 import { FACET_ICONS, GROUPABLE_TYPES } from "@web/search/utils/misc";
+import { _t } from "@web/core/l10n/translation";
 
 const favoriteMenuRegistry = registry.category("favoriteMenu");
 
@@ -48,6 +51,11 @@ export class SearchBarMenu extends Component {
         // Favorite
         this.state = useState({ sharedFavoritesExpanded: false });
         useBus(this.env.searchModel, "update", this.render);
+        this.dialogService = useService("dialog");
+        this.notificationService = useService("notification");
+        useCommand(_t("Share"), () => this.copyViewUrlToClipboard(), {
+            hotkey: "alt+shift+h",
+        });
     }
 
     // Filter Panel
@@ -170,5 +178,44 @@ export class SearchBarMenu extends Component {
             },
             res_id: this.env.searchModel.searchItems[itemId].serverSideId,
         });
+    }
+
+    /**
+     * Adds encoded active filters to the current url and copies it to the user's
+     * clipboard if possible. This url is parsed to reactivate filters if in route.
+     */
+    shareViewUrl() {
+        let shareUrl = window.location.href;
+        const extra = this.env.searchModel._generateQueryString();
+        if (extra) {
+            const [base, hash = ""] = window.location.href.split("#");
+            shareUrl = base + (base.includes("?") ? "&" : "?") + extra + (hash ? "#" + hash : "");
+        }
+
+        if (shareUrl.length > 2000) {
+            // 2000 characters is guaranteed to work in all browsers
+            this.notificationService.add(
+                _t("Unable to generate share link: the URL exceeds the character limit"),
+                { type: "danger" }
+            );
+        } else if (!window.isSecureContext) {
+            // Can't access the clipboard if the browser is unsafe.
+            this.dialogService.add(AlertDialog, {
+                title: _t("Share the current view"),
+                body: _t(
+                    "%(start)sYou can use the link below to share the current view with its filters: \n\n %(url)s %(end)s",
+                    { url: shareUrl, start: markup`<p>`, end: markup`</p>` }
+                ),
+            });
+        } else {
+            try {
+                navigator.clipboard.writeText(shareUrl);
+                this.notificationService.add(_t("Link copied to clipboard"), { type: "success" });
+            } catch {
+                this.notificationService.add(_t("Make sure the window is focused"), {
+                    type: "danger",
+                });
+            }
+        }
     }
 }

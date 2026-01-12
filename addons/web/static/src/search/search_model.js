@@ -10,6 +10,7 @@ import { domainFromTree } from "@web/core/tree_editor/domain_from_tree";
 import { user } from "@web/core/user";
 import { groupBy, sortBy } from "@web/core/utils/arrays";
 import { deepCopy } from "@web/core/utils/objects";
+import { router } from "@web/core/browser/router";
 import { SearchArchParser } from "./search_arch_parser";
 import {
     constructDateDomain,
@@ -320,12 +321,6 @@ export class SearchModel extends EventBus {
             this._createGroupOfDynamicFilters(dynamicFilters);
         }
 
-        const defaultFavoriteId = this._createGroupOfFavorites(this.irFilters || []);
-        const activateFavorite = "activateFavorite" in config ? config.activateFavorite : true;
-
-        // activate default search items (populate this.query)
-        this._activateDefaultSearchItems(activateFavorite ? defaultFavoriteId : null);
-
         // prepare search panel sections
 
         /** @type Map<number,Section> */
@@ -349,6 +344,19 @@ export class SearchModel extends EventBus {
             if (Object.keys(searchPanelDefaults).length || this._shouldWaitForData(false)) {
                 await this.sectionsPromise;
             }
+        }
+
+        // Activate filters if necessary (from url or saved filters)
+        const route = router.current;
+        const useUrlFilters = route.domain || route.groupBy || route.orderBy;
+        if (useUrlFilters) {
+            this._createUrlFilter(route.domain);
+            this._createUrlGroupBy(route.groupBy);
+            this._createUrlOrderBy(route.orderBy);
+        } else {
+            const defaultFavoriteId = this._createGroupOfFavorites(this.irFilters || []);
+            const activateFavorite = "activateFavorite" in config ? config.activateFavorite : true;
+            this._activateDefaultSearchItems(activateFavorite ? defaultFavoriteId : null);
         }
 
         this.blockNotification = false;
@@ -1155,6 +1163,93 @@ export class SearchModel extends EventBus {
             definitions,
         }));
     }
+
+    /**
+     * Creates 1 "Shared" filter from URl encoded domain.
+     * @param {string} domain - JS domain encoded with encodeUrlSearchParams
+     */
+    _createUrlFilter(domain) {
+        if (!domain) {
+            return;
+        }
+        try {
+            const decodedDomain = decodeURIComponent(domain);
+            this.createNewFilters([
+                {
+                    description: "Shared",
+                    domain: new Domain(decodedDomain).toString(),
+                    name: "sharedDomainFromUrl",
+                },
+            ]);
+        } catch {
+            // Continue trying to parse other search param
+        }
+    }
+
+    /**
+     * Recreates GroupBys (including sub items and order) filter from encoded parameters
+     * @param {Array<String>} groupBy - encoded list of fields to group by
+     */
+    _createUrlGroupBy(groupBy) {
+        try {
+            const decodedGroupBys = groupBy ? JSON.parse(decodeURIComponent(groupBy)) : [];
+            for (const raw of decodedGroupBys) {
+                const [field, sub] = raw.split(":"); // eg. grouping on "dateorder:quarter"
+                const found = Object.values(this.searchItems).find(
+                    (f) => ["groupBy", "dateGroupBy"].includes(f.type) && f.fieldName === field
+                );
+                if (found) {
+                    sub ? this.toggleDateGroupBy(found.id, sub) : this.toggleSearchItem(found.id);
+                } else {
+                    this.createNewGroupBy(field, sub ? { interval: sub, invisible: false } : {});
+                }
+            }
+        } catch {
+            // Continue trying to parse other search param
+        }
+    }
+
+    /**
+     * Recreates ordering logic (either from fields or groupBy)
+     * @param {Object} orderBy - encoded orderBy (can be multiple)
+     */
+    _createUrlOrderBy(orderBy) {
+        if (!orderBy) {
+            return;
+        }
+        try {
+            this.globalOrderBy = JSON.parse(decodeUrlSearchParams(orderBy));
+            const orderByCount = this.globalOrderBy.find((o) => (o.name = "__count"));
+            if (orderByCount) {
+                this.orderByCount = orderByCount.asc ? "Asc" : "Desc";
+            }
+        } catch {
+            // Continue trying to parse other search param
+        }
+    }
+
+    /**
+     * Encodes search model parameters (domain, groupBys & orderBy) into query string
+     * @return {string} eg. "domain=...,&orderBy=...". Can be empty and never start with "?".
+     */
+    _generateQueryString() {
+        const { preFavorite } = this._getIrFilterDescription() || {};
+        const { domain, groupBys, orderBy } = preFavorite || {}; // No need for context, as its only used for groupBys
+
+        const queryParts = [];
+        if (domain && domain !== "[]") {
+            queryParts.push(`domain=${encodeURIComponent(domain)}`);
+        }
+        if (groupBys && groupBys.length > 0) {
+            queryParts.push(`groupBy=${encodeURIComponent(JSON.stringify(groupBys))}`);
+        }
+        if (orderBy && orderBy.length > 0) {
+            queryParts.push(`orderBy=${encodeURIComponent(JSON.stringify(orderBy))}`);
+        }
+        return queryParts.join("&")
+    }
+
+
 
     /**
      * Activate the default favorite (if any) or all default filters.
