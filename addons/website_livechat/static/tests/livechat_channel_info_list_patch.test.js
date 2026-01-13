@@ -19,7 +19,6 @@ test("shows language, country and recent page views", async () => {
             ["Home", "2025-07-16 10:00:20"],
             ["Contact", "2025-07-16 10:20:20"],
         ]),
-        lang_id,
         website_id,
     });
     const guestId = pyEnv["mail.guest"].create({ name: `Visitor #${visitorId}` });
@@ -31,6 +30,7 @@ test("shows language, country and recent page views", async () => {
         ],
         country_id,
         channel_type: "livechat",
+        livechat_lang_id: lang_id,
         livechat_visitor_id: visitorId,
     });
     await start();
