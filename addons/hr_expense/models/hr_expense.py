@@ -1196,11 +1196,22 @@ class HrExpense(models.Model):
             self.account_move_id.partner_bank_id.id if len(self.account_move_id.partner_bank_id) <= 1 else None
         )).action_register_payment()
 
+    def _get_moves_on_reset(self):
+        """Helper to get the moves that needs to be considered when resetting an expense. This is helpful for some
+        workflows that may not need to consider some subset of moves when resetting an expense (e.g. Mexico, Colombia)
+        """
+        return self.account_move_id
+
     def action_reset(self):
         """  Reset an expense to draft state, reversing the accounting entries if needed """
         self._check_can_reset_approval()
         self = self.with_context(clean_context(self.env.context))
-        moves_sudo = self.sudo().account_move_id
+
+        moves_sudo = self._get_moves_on_reset().sudo()
+
+        if any(state not in {False, 'draft'} for state in moves_sudo.mapped('state')):
+            raise UserError(_("You cannot reset to draft an expense linked to a posted journal entry."))
+
         draft_moves_sudo = moves_sudo.filtered(lambda m: m.state == 'draft')
         non_draft_moves_sudo = moves_sudo - draft_moves_sudo
         non_draft_moves_sudo._reverse_moves(
@@ -1208,6 +1219,7 @@ class HrExpense(models.Model):
             cancel=True
         )
         draft_moves_sudo.unlink()
+        non_draft_moves_sudo.expense_ids.write({'expense_ids': [Command.clear()]})
         self._do_reset_approval()
 
     def attach_document(self, **kwargs):
@@ -1400,8 +1412,6 @@ class HrExpense(models.Model):
     def _check_can_reset_approval(self):
         if not all(self.mapped('can_reset')):
             raise UserError(_("Only HR Officers, accountants, or the concerned employee can reset to draft."))
-        if any(state not in {False, 'draft'} for state in self.account_move_id.mapped('state')):
-            raise UserError(_("You cannot reset to draft an expense linked to a posted journal entry."))
 
     def _check_can_create_move(self):
         if any(expense.state != 'approved' for expense in self):
@@ -1423,13 +1433,17 @@ class HrExpense(models.Model):
         self.update_activities_and_mails()
 
     def _do_reset_approval(self):
-        self.sudo().write({'approval_state': False, 'approval_date': False, 'account_move_id': False})
+        self.sudo().write({'approval_state': False, 'approval_date': False})
         self.update_activities_and_mails()
+
+    def _get_moves_on_refuse(self):
+        return self.account_move_id
 
     def _do_refuse(self, reason):
         # Sudoed as approvers may not be accountants
-        draft_moves_sudo = self.sudo().account_move_id.filtered(lambda move: move.state == 'draft')
-        if self.sudo().account_move_id - draft_moves_sudo:
+        moves_sudo = self._get_moves_on_refuse().sudo()
+        draft_moves_sudo = moves_sudo.filtered(lambda move: move.state == 'draft')
+        if moves_sudo - draft_moves_sudo:
             raise UserError(_("You cannot cancel an expense linked to a posted journal entry"))
 
         if draft_moves_sudo:

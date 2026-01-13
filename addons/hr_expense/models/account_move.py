@@ -108,5 +108,10 @@ class AccountMove(models.Model):
         # We need to override this method to remove the link with the move, else we cannot reimburse them anymore.
         # And cancelling the move != cancelling the expense
         res = super().button_cancel()
-        self.filtered('expense_ids').write({'expense_ids': [Command.clear()]})
+        self.filtered(lambda m: m._should_cancel_expense_move()).write({'expense_ids': [Command.clear()]})
         return res
+
+    def _should_cancel_expense_move(self):
+        """Helper method to determine if the move should be cancelled when it is from an expense"""
+        self.ensure_one()
+        return bool(self.expense_ids)
