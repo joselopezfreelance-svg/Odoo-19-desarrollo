@@ -1,7 +1,39 @@
 /** @odoo-module **/
 
-import { Component, useEffect, useRef } from "@odoo/owl";
+import { Component, onWillDestroy, useEffect, useRef, useState } from "@odoo/owl";
 import { usePosition } from "@web/core/position/position_hook";
+import { pick } from "@web/core/utils/objects";
+
+function getElementCenter(el) {
+    let rect = el.getBoundingClientRect();
+    rect = adaptCoordinatesInIframe(el, rect);
+    const cw = rect.width / 2 + rect.x;
+    const ch = rect.height / 2 + rect.y;
+    return {
+        x: cw,
+        y: ch,
+    };
+}
+
+function adaptCoordinatesInIframe(element, rect) {
+    rect = pick(rect, "x", "y", "width", "height");
+    const iframeEl = element.ownerDocument.defaultView.frameElement;
+    if (iframeEl) {
+        const iframeOffset = iframeEl.getBoundingClientRect();
+        rect.x += iframeOffset.x;
+        rect.y += iframeOffset.y;
+    }
+    return new DOMRect(...["x", "y", "width", "height"].map((k) => rect[k]));
+}
+
+function ancestors(element) {
+    const _ancestors = [];
+    while (element) {
+        _ancestors.push(element);
+        element = element.parentElement || element.ownerDocument.defaultView.frameElement;
+    }
+    return _ancestors;
+}
 
 /**
  * @typedef {import("../tour_service/tour_pointer_state").TourPointerState} TourPointerState
@@ -164,6 +196,43 @@ export class TourPointer extends Component {
                 dimensions = null;
             }
         });
+        this.state = useState({ triggerBelow: false });
+        const onOverlayPatched = () => {
+            const trigger = this.props.pointerState.anchor;
+            if (trigger) {
+                const triggerAncestorsMap = new Map(ancestors(trigger).map((e) => [e, true]));
+                const center = getElementCenter(trigger);
+                let elFromPoint = document.elementFromPoint(center.x, center.y);
+                let triggerBelow = false;
+                let pointInOverlay;
+                while (elFromPoint) {
+                    if ([trigger, document.body].includes(elFromPoint)) {
+                        break;
+                    }
+                    if (!pointInOverlay && elFromPoint.classList.contains("o-overlay-item")) {
+                        pointInOverlay = elFromPoint;
+                    }
+                    if (triggerAncestorsMap.has(elFromPoint)) {
+                        if (pointInOverlay) {
+                            // The pointInOverlay comes before the
+                            // common ancestor, that is the trigger and the elFromPoint
+                            // are in different overlays, or the trigger is not in one
+                            // Since the point hit was in an overlay, it is above the trigger
+                            triggerBelow = true;
+                        }
+                        break;
+                    }
+                    elFromPoint = elFromPoint.parentElement;
+                }
+                this.state.triggerBelow = triggerBelow;
+            }
+        };
+        this.env.bus.addEventListener("OVERLAY-PATCHED", onOverlayPatched);
+        onWillDestroy(() => this.env.bus.removeEventListener("OVERLAY-PATCHED", onOverlayPatched));
+    }
+
+    get isVisible() {
+        return this.props.pointerState.isVisible && !this.state.triggerBelow;
     }
 
     get content() {
