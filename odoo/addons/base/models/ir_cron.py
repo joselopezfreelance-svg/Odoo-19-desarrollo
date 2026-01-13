@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import copy
 import logging
+import os
 import threading
 import time
-import os
-import psycopg2
-import psycopg2.errors
 import typing
 from datetime import datetime, timedelta, timezone
+
+import psycopg2
+import psycopg2.errors
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models, sql_db
 from odoo.exceptions import LockError, UserError
+from odoo.http import serialize_exception
 from odoo.modules import Manifest
 from odoo.modules.registry import Registry
 from odoo.tools import SQL
@@ -19,6 +22,7 @@ from odoo.tools.constants import GC_UNLINK_LIMIT
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable
+
     from odoo.sql_db import BaseCursor
 
 _logger = logging.getLogger(__name__)
@@ -57,6 +61,27 @@ class CompletionStatus:  # inherit from enum.StrEnum in 3.11
     FULLY_DONE = 'fully done'
     PARTIALLY_DONE = 'partially done'
     FAILED = 'failed'
+
+
+class ListLogHandler(logging.Handler):
+    def __init__(self, logger, level=logging.NOTSET):
+        super().__init__(level)
+        self.logger = logger
+        self.logs = []
+
+    def emit(self, record):
+        msg = self.format(record)
+        record = copy.copy(record)
+        record.message = msg
+        record.msg = msg
+        self.logs.append(record)
+
+    def __enter__(self):
+        self.logger.addHandler(self)
+        return self.logs
+
+    def __exit__(self, *exc):
+        self.logger.removeHandler(self)
 
 
 class IrCron(models.Model):
@@ -135,7 +160,16 @@ class IrCron(models.Model):
         job = self._acquire_one_job(cron_cr, self.id, include_not_ready=True)
         if not job:
             raise UserError(self.env._("Job '%s' already executing", self.name))
-        self._process_job(cron_cr, job)
+
+        with ListLogHandler(_logger, logging.ERROR) as capture:
+            self._process_job(cron_cr, job)
+        if log_record := next(lr for lr in capture if hasattr(lr, 'exc_info')):
+            _exc_type, exception, _traceback = log_record.exc_info
+            return {
+                'type': 'ir.actions.client',
+                'tag': ...,
+                'params': serialize_exception(exception),
+            }
         return True
 
     @staticmethod
