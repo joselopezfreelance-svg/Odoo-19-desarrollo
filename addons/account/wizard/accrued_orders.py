@@ -151,6 +151,7 @@ class AccountAccruedOrdersWizard(models.TransientModel):
         orders_with_entries = []
         total_balance = 0.0
         amounts_by_perpetual_account = defaultdict(float)
+        price_diff_values = []
 
         for order, product_lines in lines.grouped('order_id').items():
             if len(orders) == 1 and product_lines and self.amount and order.order_line:
@@ -199,6 +200,29 @@ class AccountAccruedOrdersWizard(models.TransientModel):
                             quantity_received=order_line.qty_received_at_date,
                             unit_price=formatLang(self.env, order_line.price_unit, currency_obj=order.currency_id),
                         )
+
+                        # Generate price diff account move lines if needed.
+                        price_diff_account = False
+                        if product.cost_method == 'standard':
+                            price_diff_account = product.categ_id.property_price_difference_account_id
+                        if price_diff_account:
+                            accrual_date = fields.Date.from_string(self.env.context.get('accrual_entry_date', self.date))
+                            account_moves = order_line.invoice_lines.move_id.filtered(lambda am: am.date <= accrual_date)
+                            diff_account_vals = account_moves._stock_account_prepare_anglo_saxon_in_lines_vals()
+                            diff_label = _('%(order)s - %(order_line)s; price difference for %(product)s',
+                                order=order.name,
+                                order_line=_ellipsis(order_line.name, 20),
+                                product=product.display_name
+                            )
+                            for vals in diff_account_vals:
+                                price_diff_values.append(_get_aml_vals(
+                                    order,
+                                    vals['balance'],
+                                    vals['amount_currency'],
+                                    vals['account_id'],
+                                    diff_label,
+                                    vals['analytic_distribution']
+                                ))
                     else:
                         expense_account, stock_variation_account = self._get_product_expense_and_stock_var_accounts(product)
                         account = self._get_computed_account(order, product, is_purchase)
@@ -246,6 +270,9 @@ class AccountAccruedOrdersWizard(models.TransientModel):
             values = _get_aml_vals(orders, amount, 0.0, stock_variation_account.id, label=label)
             move_lines.append(Command.create(values))
             values = _get_aml_vals(orders, -amount, 0.0, expense_account.id, label=label)
+            move_lines.append(Command.create(values))
+
+        for values in price_diff_values:
             move_lines.append(Command.create(values))
 
         move_type = _('Expense') if is_purchase else _('Revenue')
