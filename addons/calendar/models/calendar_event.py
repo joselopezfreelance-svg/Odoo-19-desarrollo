@@ -264,6 +264,7 @@ class CalendarEvent(models.Model):
     weekday = fields.Selection(WEEKDAY_SELECTION, compute='_compute_recurrence', readonly=False)
     byday = fields.Selection(BYDAY_SELECTION, string="By day", compute='_compute_recurrence', readonly=False)
     until = fields.Date(compute='_compute_recurrence', readonly=False)
+    until_placeholder = fields.Char(compute='_compute_until_placeholder')
     # UI Fields.
     display_description = fields.Boolean(compute='_compute_display_description')
     attendees_count = fields.Integer(compute='_compute_attendees_count')
@@ -485,6 +486,10 @@ class CalendarEvent(models.Model):
             overridden in appointment.
         """
         return [True] * len(vals_list)
+
+    def _compute_until_placeholder(self):
+        for event in self:
+            event.until_placeholder = f'e.g. {fields.Date.today()}'
 
     @api.depends('recurrence_id', 'rrule_type_ui')
     def _compute_recurrency(self):

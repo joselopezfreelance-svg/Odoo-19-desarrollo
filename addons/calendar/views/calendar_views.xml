@@ -181,9 +181,10 @@
                             <div class="d-flex gap-2" invisible="not recurrency">
                                 <field name="end_type" class="oe_inline w-auto" nolabel="1" required="recurrency" readonly="not user_can_edit"/>
                                 <field name="count" class="oe_inline w-auto" nolabel="1" invisible="end_type != 'count'" required="recurrency" readonly="not user_can_edit"/>
+                                <field name="until_placeholder" invisible="1"/> <!-- Used to generate the until field's placeholder. -->
                                 <field name="until" class="oe_inline w-auto" nolabel="1" invisible="end_type != 'end_date'" readonly="not user_can_edit"
                                     required="recurrency and end_type == 'end_date'"
-                                    placeholder="e.g: 12/31/2023"
+                                    options="{'placeholder_field': 'until_placeholder'}"
                                 />
                             </div>
                             <field name="event_tz" invisible="not recurrency" readonly="not user_can_edit"/>
