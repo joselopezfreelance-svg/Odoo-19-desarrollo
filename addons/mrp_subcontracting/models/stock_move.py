@@ -318,6 +318,14 @@ class StockMove(models.Model):
     def _reduce_subcontract_order_qty(self, quantity_to_remove):
         self.ensure_one()
         productions = self.move_orig_ids.production_id.filtered(lambda p: p.state not in ('done', 'cancel'))[::-1]
+        if self.lot_ids:
+            productions = productions.sorted(
+                key=lambda p: not any(
+                    m.order_finished_lot_id in self.lot_ids
+                    for m in p.move_raw_ids
+                )
+            )
+
         wip_production = productions[0] if self._context.get('transfer_qty') and len(productions) > 1 else self.env['mrp.production']
 
         # Transfer removed qty to WIP production
