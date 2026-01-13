@@ -52,10 +52,16 @@
                                 </td>
                             </tr>
                         </t>
+                        <tr t-if="state.isLoadingMore or visibleItems.length lt getIncludedRecords().length">
+                            <td
+                                t-att-colspan="Object.keys(props.itemShape).filter(key => !props.hiddenProperties.includes(key)).length + 2"
+                                class="text-center py-1"
+                            >
+                                <i class="fa fa-spinner fa-spin me-2"/>
+                                Loading more items...
+                            </td>
+                        </tr>
                     </table>
-                    <div t-if="visibleItems.length lt getIncludedRecords().length" class="text-center mt-2">
-                        <button type="button" class="btn btn-success w-50" t-on-click="() => this.loadMoreItems()">Load more</button>
-                    </div>
                 </div>
             </t>
             <div t-if="isMany2X" class="o-hb-select-wrapper">
