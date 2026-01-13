@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+<t t-inherit="html_builder.ImageAndFaOption" t-inherit-mode="extension">
+    <xpath expr="//BuilderRow[@label.translate='Alignment']" position="after">
+        <BuilderRow label.translate="Style">
+            <BuilderButton icon="'fa-square'" classAction="'rounded'" title.translate="Shape: Rounded"/>
+            <BuilderButton icon="'fa-circle-o'" classAction="'rounded-circle'" title.translate="Shape: Circle"/>
+            <BuilderButton icon="'fa-sun-o'" classAction="'shadow'" title.translate="Shadow"/>
+            <BuilderButton icon="'fa-picture-o'" classAction="'img-thumbnail'" title.translate="Shape: Thumbnail"/>
+        </BuilderRow>
+    </xpath>
+</t>
+
+</odoo>
