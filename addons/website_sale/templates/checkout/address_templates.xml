@@ -76,10 +76,16 @@
             </div>
             <div class="o_delivery_info_container flex-grow-1 flex-md-grow-0 d-flex justify-content-between align-items-center col-lg-5">
                 <!-- === Delivery estimated date === -->
-                <t t-if="dm.has_estimated_delivery">
+                <div class="d-flex align-items-center gap-2" t-if="dm.has_estimated_delivery">
+                    <i class="fa fa-info-circle"
+                        title="Estimated Date"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="top"
+                        data-bs-delay="0"
+                    />
                     <div
                         class="o_wsale_delivery_date_badge input-group w-75"
-                        t-if="dm.estimated_delivery_start == dm.estimated_delivery_end"
+                        t-if="dm.estimated_delivery_min_days == dm.estimated_delivery_max_days"
                     >
                         <input
                             type="text"
@@ -93,6 +99,7 @@
                     <div
                         t-else=""
                         class="o_website_sale_delivery_date_picker input-group o_daterange_picker w-75"
+                        t-att-data-delivery-available-days="json.dumps(dm._get_available_days())"
                     >
                         <input
                             t-attf-id="o_estimated_delivery_date_{{dm.id}}"
@@ -107,7 +114,7 @@
                             <i class="fa fa-edit" role="img"/>
                         </label>
                     </div>
-                </t>
+                </div>
                 <!-- === Delivery price badge === -->
                 <span class="o_wsale_delivery_price_badge text-muted fw-bold text-end" name="price">
                     <small class="fw-normal">Select to compute delivery rate</small>
