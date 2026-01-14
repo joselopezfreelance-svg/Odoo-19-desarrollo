@@ -161,7 +161,7 @@ class ImLivechatChannelMemberHistory(models.Model):
         agent_histories = self.filtered(lambda h: h.livechat_member_type in ("agent", "bot"))
         (self - agent_histories).rating_id = None
         for history in agent_histories:
-            history.rating_id = history.channel_id.rating_ids.filtered(
+            history.rating_id = history.channel_id.livechat_rating.filtered(
                 lambda r: r.rated_partner_id == history.partner_id
             )[:1]  # Live chats only allow one rating.
 
