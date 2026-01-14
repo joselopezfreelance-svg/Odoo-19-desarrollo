@@ -1,5 +1,5 @@
 import { expect, test } from "@odoo/hoot";
-import { queryAllTexts } from "@odoo/hoot-dom";
+import { queryAllTexts, animationFrame } from "@odoo/hoot-dom";
 import {
     clickSave,
     contains,
@@ -10,6 +10,7 @@ import {
     mountView,
     onRpc,
 } from "@web/../tests/web_test_helpers";
+import { ConnectionLostError } from "@web/core/network/rpc";
 
 class Partner extends models.Model {
     _name = "res.partner";
@@ -19,6 +20,7 @@ class Partner extends models.Model {
         selection: [
             ["red", "Red"],
             ["black", "Black"],
+            ["white", "White"],
         ],
         default: "red",
     });
@@ -36,10 +38,11 @@ class Product extends models.Model {
 
     name = fields.Char("name");
     color = fields.Integer("color");
+    icon = fields.Char("icon");
 
     _records = [
-        { id: 37, display_name: "xphone", name: "xphone", color: 6 },
-        { id: 41, display_name: "xpad", name: "xpad", color: 7 },
+        { id: 37, display_name: "xphone", name: "xphone", color: 6, icon: "fa-mobile" },
+        { id: 41, display_name: "xpad", name: "xpad", color: 7, icon: "fa-check" },
     ];
 }
 
@@ -265,4 +268,89 @@ test("BadgeSelectionField widget in list without the color_field option", async 
     expect(`div.o_field_selection_badge span.btn-secondary`).toHaveCount(1);
     expect(`div.o_field_selection_badge span.btn-secondary:contains(xphone)`).toHaveCount(0);
     expect(`div.o_field_selection_badge span.btn-secondary:contains(xpad)`).toHaveCount(1);
+});
+
+test("BadgeSelectionField: verify icons are fetched via search_read and displayed", async () => {
+    onRpc("product", "search_read", ({ kwargs }) => {
+        expect.step("search_read_triggered");
+        expect(kwargs.fields).toInclude("icon");
+    });
+
+    await mountView({
+        resModel: "res.partner",
+        type: "form",
+        arch: `
+            <form>
+                <field name="product_id" widget="selection_badge" options="{'related_icon_field': 'icon'}"/>
+            </form>`,
+    });
+
+    // Check if icons are rendered
+    expect("span.o_selection_badge:eq(0) span.fa-mobile").toHaveCount(1);
+    expect("span.o_selection_badge:eq(1) span.fa-check").toHaveCount(1);
+
+    expect.verifySteps(["search_read_triggered"]);
+});
+
+test("BadgeSelectionField: selection type with icon_mapping and default_icon", async () => {
+    await mountView({
+        resModel: "res.partner",
+        type: "form",
+        arch: `
+            <form>
+                <field name="color" widget="selection_badge" options="{
+                    'icon_mapping': {'black': 'fa-moon-o'},
+                    'default_icon': 'fa-sun-o'
+                }"/>
+            </form>`,
+    });
+
+    // 'black' should use the mapping
+    expect("span.o_selection_badge:contains(Black) span.fa-moon-o").toHaveCount(1);
+    // 'red' and 'white' should use the default_icon
+    expect("span.o_selection_badge:contains(Red) span.fa-sun-o").toHaveCount(1);
+    expect("span.o_selection_badge:contains(White) span.fa-sun-o").toHaveCount(1);
+});
+
+test("BadgeSelectionField: switching to SelectMenu when max_badge is exceeded", async () => {
+    await mountView({
+        resModel: "res.partner",
+        type: "form",
+        arch: `
+            <form>
+                <field id="color" name="color" widget="selection_badge" options="{'max_badge': 2}"/>
+            </form>`,
+    });
+
+    // Since Partner.color has 3 options and max_badge is 2, it should show a dropdown
+    expect(".o_select_menu").toHaveCount(1, {
+        message: "Should render SelectMenu instead of badges",
+    });
+    expect("span.o_selection_badge").toHaveCount(0, {
+        message: "Should not render individual badges",
+    });
+
+    // Open dropdown and check values
+    await contains(".o_select_menu input").click();
+    await animationFrame();
+    expect(".o-dropdown-item").toHaveCount(3);
+});
+
+test("BadgeSelectionField: verify badge default icon is displayed in offline mode", async () => {
+    onRpc("product", "search_read", () => {
+        throw new ConnectionLostError(location.href, "Connection Lost");
+    });
+    await mountView({
+        resModel: "res.partner",
+        type: "form",
+        arch: `
+                <form>
+                    <field id="color" name="color" widget="selection_badge" options="{'related_icon_field': 'icon'}"/>
+                </form>`,
+    });
+
+    // Verify the field doesn't crash and displays the fallback name
+    expect("span.o_selection_badge").toHaveCount(3);
+    // Ensure the default icon is used in the fallback state
+    expect("span.o_selection_badge span.fa-check").toHaveCount(3);
 });
