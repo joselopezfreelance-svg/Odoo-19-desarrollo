@@ -86,15 +86,6 @@ export class ProductTemplate extends ProductTemplateAccounting {
         return current;
     }
 
-    getSnooze(snoozes) {
-        return snoozes?.find(
-            (snooze) =>
-                snooze.product_template_id.id == this.id &&
-                snooze.start_time <= DateTime.now().toUTC() &&
-                (snooze.end_time ? snooze.end_time >= DateTime.now().toUTC() : true)
-        );
-    }
-
     getImageUrl() {
         return (
             (this.image_128 &&
