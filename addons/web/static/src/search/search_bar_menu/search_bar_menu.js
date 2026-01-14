@@ -53,9 +53,11 @@ export class SearchBarMenu extends Component {
         useBus(this.env.searchModel, "update", this.render);
         this.dialogService = useService("dialog");
         this.notificationService = useService("notification");
-        useCommand(_t("Share"), () => this.copyViewUrlToClipboard(), {
-            hotkey: "alt+shift+h",
-        });
+        if (this.env.config.actionId) {
+            useCommand(_t("Share"), () => this.shareViewUrl(), {
+                hotkey: "alt+shift+h",
+            });
+        }
     }
 
     // Filter Panel
