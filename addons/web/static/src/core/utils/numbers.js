@@ -214,9 +214,12 @@ export function formatFloat(value, options = {}) {
     let precision;
     if (options.digits && options.digits[1] !== undefined) {
         precision = options.digits[1];
+    } else if (options.minDigits) {
+        precision = 6;
     } else {
         precision = 2;
     }
+    const minPrecision = options.minDigits || precision;
     if (floatIsZero(value, precision)) {
         value = 0.0;
     }
@@ -228,8 +231,11 @@ export function formatFloat(value, options = {}) {
     const decimalPoint = "decimalPoint" in options ? options.decimalPoint : l10n.decimalPoint;
     const formatted = value.toFixed(precision).split(".");
     formatted[0] = insertThousandsSep(formatted[0], thousandsSep, grouping);
-    if (options.trailingZeros === false && formatted[1]) {
+    if (formatted[1]) {
         formatted[1] = formatted[1].replace(/0+$/, "");
+        if (options.trailingZeros !== false) {
+            formatted[1] = formatted[1].padEnd(minPrecision, "0");
+        }
     }
     return formatted[1] ? formatted.join(decimalPoint) : formatted[0];
 }
