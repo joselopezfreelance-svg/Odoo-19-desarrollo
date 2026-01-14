@@ -3,6 +3,7 @@
 
 import datetime
 import logging
+import math
 
 from ast import literal_eval
 
@@ -19,8 +20,8 @@ class CrmTeamMember(models.Model):
     assignment_enabled = fields.Boolean(related="crm_team_id.assignment_enabled")
     assignment_domain = fields.Char('Assignment Domain', tracking=True)
     assignment_domain_preferred = fields.Char('Preference assignment Domain', tracking=True)
-    assignment_optout = fields.Boolean('Pause assignment')
     assignment_max = fields.Integer('Average Leads Capacity (on 30 days)', default=30)
+    assignment_max_enabled = fields.Boolean('Limit maximum numer of assigned leads', default=True)
     lead_day_count = fields.Integer(
         'Leads (last 24h)', compute='_compute_lead_day_count',
         help='Number of leads assigned to this member in the last 24 hours (lost leads excluded)')
@@ -93,6 +94,8 @@ class CrmTeamMember(models.Model):
 
         :param bool force_quota: see ``CrmTeam._action_assign_leads()``;
         """
+        if not self.assignment_max_enabled:
+            return math.inf
         quota = float_round(self.assignment_max / 30.0, precision_digits=0, rounding_method='HALF-UP')
         if force_quota:
             return quota
