@@ -20,11 +20,36 @@ from odoo.tools.sql import pattern_to_translated_trigram_pattern, pg_varchar, va
 from odoo.tools.translate import html_translate
 
 from .fields import Field, _logger
-from .utils import COLLECTION_TYPES, SQL_OPERATORS
+from .utils import COLLECTION_TYPES, SQL_OPERATORS, expand_ids
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
     from .query import TableSQL
+
+
+class StoredTranslations(dict):
+    """A dictionary used as cache value which keeps the raw json value from the database.
+    It is slower for cache hit read but is easier to use for write operations.
+    """
+    __slots__ = ()
+
+    def __getitem__(self, key):
+        if dict.__contains__(self, key):
+            return dict.__getitem__(self, key)
+        if not key.startswith('_'):
+            return dict.__getitem__(self, 'en_US')
+        key_ = key[1:]
+        if dict.__contains__(self, key_):
+            return dict.__getitem__(self, key_)
+        if dict.__contains__(self, '_en_US'):
+            return dict.__getitem__(self, '_en_US')
+        return dict.__getitem__(self, 'en_US')
+
+    def __contains__(self, key):
+        return dict.__contains__(self, 'en_US')
+
+    def get(self, key, default=None):
+        return self[key]
 
 
 class BaseString(Field[str | typing.Literal[False]]):
@@ -192,16 +217,21 @@ class BaseString(Field[str | typing.Literal[False]]):
         : return: {'en_US': 'value_en_US', 'fr_FR': 'French'}
         """
         # assert (self.translate and self.store and record)
-        record.flush_recordset([self.name])
-        cr = record.env.cr
-        cr.execute(SQL(
-            "SELECT %s FROM %s WHERE id = %s",
-            SQL.identifier(self.name),
-            SQL.identifier(record._table),
-            record.id,
-        ))
-        res = cr.fetchone()
-        return res[0] if res else None
+        field_cache = record.env.transaction.field_data[self]
+        value = field_cache.get(record.id, SENTINEL)
+        if value is None:
+            return None
+        if isinstance(value, StoredTranslations):
+            return dict(value)
+        records_to_fetch = record.browse(expand_ids(record.id, record._prefetch_ids))
+        records_to_fetch = record.browse(self._cache_missing_ids(records_to_fetch.with_context(lang='_dummy_lang')))
+        # refetch field values for all languages
+        records_to_fetch.invalidate_recordset([self.name])
+        records_to_fetch.with_context(prefetch_langs=True).fetch([self.name])
+        value = field_cache.get(record.id, SENTINEL)
+        if isinstance(value, StoredTranslations):
+            return dict(value)
+        return None
 
     def translation_lang(self, env):
         return (env.lang or 'en_US') if self.translate is True else env._lang
@@ -244,20 +274,11 @@ class BaseString(Field[str | typing.Literal[False]]):
         env = records.env
         field_cache = env.transaction.field_data[self]
         if env.context.get('prefetch_langs'):
-            installed = [lang for lang, _ in env['res.lang'].get_installed()]
-            langs = OrderedSet[str](installed + ['en_US'])
-            u_langs: list[str] = [f'_{lang}' for lang in langs] if self.translate is not True and env._lang.startswith('_') else []
             for id_, val in zip(records._ids, values):
                 if val is None:
                     field_cache.setdefault(id_, None)
                 else:
-                    if u_langs:  # fallback missing _lang to lang if exists
-                        val.update({f'_{k}': v for k, v in val.items() if k in langs and f'_{k}' not in val})
-                    field_cache[id_] = {
-                        **dict.fromkeys(langs, val['en_US']),  # fallback missing lang to en_US
-                        **dict.fromkeys(u_langs, val.get('_en_US')),  # fallback missing _lang to _en_US
-                        **val
-                    }
+                    field_cache[id_] = StoredTranslations(val)
         else:
             lang = self.translation_lang(env)
             for id_, val in zip(records._ids, values):
@@ -382,7 +403,7 @@ class BaseString(Field[str | typing.Literal[False]]):
                 new_store_translations.pop('_en_US', None)
             new_translations_list.append(new_store_translations)
         for record, new_translation in zip(records.with_context(prefetch_langs=True), new_translations_list, strict=True):
-            self._update_cache(record, new_translation, dirty=True)
+            self._update_cache(record, StoredTranslations(new_translation), dirty=True)
 
     def to_sql(self, table: TableSQL) -> SQL:
         if not self.translate or table._model.env.context.get('prefetch_langs'):
