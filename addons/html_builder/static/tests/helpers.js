@@ -504,7 +504,7 @@ export const wrapExample = `<div id="wrap" data-oe-model="ir.ui.view" data-oe-id
 
 export async function setupHTMLBuilderWithDummySnippet(content) {
     const snippetEl = `<section class="s_test" data-snippet="s_test" data-name="Test">
-            <div class="test_a"></div>
+            Hello
         </section>`;
 
     const snippetsDescription = createTestSnippets({
