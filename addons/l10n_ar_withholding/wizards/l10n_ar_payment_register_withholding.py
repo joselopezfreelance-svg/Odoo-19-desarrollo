@@ -61,17 +61,25 @@ class l10nArPaymentRegisterWithholding(models.TransientModel):
         else:
             net_amount = self.base_amount
         net_amount = max(0, net_amount - self.tax_id.l10n_ar_non_taxable_amount)
-        taxes_res = self.tax_id.compute_all(
-            net_amount,
-            currency=self.payment_register_id.currency_id,
+        base_line = self.env['account.tax']._prepare_base_line_for_taxes_computation(
+            None,
+            tax_ids=self.tax_id,
+            price_unit=net_amount,
             quantity=1.0,
+            currency_id=self.payment_register_id.currency_id,
             product=False,
             partner=False,
             is_refund=False,
         )
-        tax_amount = taxes_res['taxes'][0]['amount']
-        tax_account_id = taxes_res['taxes'][0]['account_id']
-        tax_repartition_line_id = taxes_res['taxes'][0]['tax_repartition_line_id']
+        self.env['account.tax']._add_tax_details_in_base_line(base_line, self.company_id)
+        self.env['account.tax'].with_context(
+            compute_all_use_raw_base_lines=True,
+        )._add_accounting_data_to_base_line_tax_details(base_line, self.company_id)
+        self.env['account.tax']._round_base_lines_tax_details([base_line], self.company_id)
+        taxes_res = base_line['tax_details']['taxes_data'][0]
+        tax_amount = taxes_res['tax_amount_currency']
+        tax_account_id = taxes_res['tax_reps_data'][0]['account'].id
+        tax_repartition_line_id = taxes_res['tax_reps_data'][0]['tax_rep'].id
 
         if self.tax_id.l10n_ar_tax_type in ['earnings', 'earnings_scale']:
             # if it is earnings scale we calculate according to the scale.
