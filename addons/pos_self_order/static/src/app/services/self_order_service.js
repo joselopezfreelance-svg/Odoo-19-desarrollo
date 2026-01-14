@@ -233,11 +233,19 @@ export class SelfOrder extends Reactive {
         return { show: false, selectedCombos };
     }
 
-    selectProduct(product, animationFunction = () => {}, lineOptions = {}) {
+    addToOrderOpts(opts) {
+        return {};
+    }
+
+    addToOrderUiState(opts) {
+        return {};
+    }
+
+    selectProduct(product, animationFunction = () => {}, opts = {}) {
         if (product.isCombo()) {
             const { show, selectedCombos } = this.showComboSelectionPage(product);
             if (show) {
-                this.router.navigate("combo_selection", { id: product.id, opts: lineOptions });
+                this.router.navigate("combo_selection", { id: product.id, ...opts });
             } else {
                 animationFunction();
                 this.addToCart(
@@ -250,17 +258,27 @@ export class SelfOrder extends Reactive {
                         ...combo,
                         qty: 1,
                     })),
-                    lineOptions
+                    this.addToOrderOpts(opts),
+                    this.addToOrderUiState(opts)
                 );
             }
         } else if (product.isConfigurable()) {
-            this.router.navigate("product", { id: product.id, opts: lineOptions });
+            this.router.navigate("product", { id: product.id, ...opts });
         } else {
             if (!this.ordering) {
                 return;
             }
             animationFunction();
-            this.addToCart(product, 1, lineOptions);
+            this.addToCart(
+                product,
+                1,
+                "",
+                {},
+                {},
+                {},
+                this.addToOrderOpts(opts),
+                this.addToOrderUiState(opts)
+            );
         }
     }
 
@@ -271,7 +289,8 @@ export class SelfOrder extends Reactive {
         selectedValues = {},
         customValues = {},
         comboValues = {},
-        opts = {}
+        opts = {},
+        uiState = {}
     ) {
         const product = productTemplate.product_variant_ids[0];
         let values = getOrderLineValues(
@@ -290,6 +309,7 @@ export class SelfOrder extends Reactive {
             this.models["product.template.attribute.value"].getAllBy("id"),
             product.name
         );
+        newLine.uiState = { ...newLine.uiState, ...uiState };
         const lineToMerge = this.currentOrder.lines.find(
             (l) => l.canBeMergedWith(newLine) && l.id !== newLine.id
         );

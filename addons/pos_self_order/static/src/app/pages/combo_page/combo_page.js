@@ -409,6 +409,14 @@ export class ComboPage extends Component {
         );
     }
 
+    get addToOrderOpts() {
+        return {};
+    }
+
+    get addToOrderUiState() {
+        return {};
+    }
+
     addToCart() {
         this.selfOrder.addToCart(
             this.props.productTemplate,
@@ -416,7 +424,9 @@ export class ComboPage extends Component {
             "",
             {},
             {},
-            this.getComboSelection()
+            this.getComboSelection(),
+            this.addToOrderOpts,
+            this.addToOrderUiState
         );
 
         this.goBack();
@@ -444,6 +454,10 @@ export class ComboPage extends Component {
         document
             .getElementById(missingAttribute?.attribute_id?.id)
             ?.scrollIntoView({ behavior: "smooth" });
+    }
+
+    canChangeQuantity() {
+        return true;
     }
 
     /*

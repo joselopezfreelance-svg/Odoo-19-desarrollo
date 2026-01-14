@@ -7,14 +7,12 @@ export class SelectRewardPopup extends Component {
     static props = {
         rewardType: { type: String, optional: true },
         rewards: { type: Array, optional: true },
-        once: { type: Boolean, optional: true },
         confirm: Function,
         close: Function,
     };
     static defaultProps = {
         rewardType: "product",
         rewards: [],
-        once: false,
     };
 
     setup() {
@@ -56,11 +54,6 @@ export class SelectRewardPopup extends Component {
 
     async confirm(reward) {
         await this.props.confirm(reward);
-        if (!this.props.once) {
-            this.getPotentialRewards();
-        }
-        if (!Object.keys(this.programRewards).length) {
-            this.props.close();
-        }
+        this.props.close();
     }
 }

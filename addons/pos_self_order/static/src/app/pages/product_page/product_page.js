@@ -65,6 +65,10 @@ export class ProductPage extends Component {
         return increase ? this.state.qty++ : this.state.qty--;
     }
 
+    canChangeQuantity() {
+        return true;
+    }
+
     isProductAvailable() {
         return this.props.productTemplate.self_order_available;
     }
@@ -129,25 +133,30 @@ export class ProductPage extends Component {
         );
     }
 
+    get addToOrderOpts() {
+        return {};
+    }
+
+    get addToOrderUiState() {
+        return {};
+    }
+
     addToCart() {
         if (!this.isAddToCartEnabled()) {
             return;
         }
-        this.selfOrder.addToCart(...this.addToOrderProps);
+        this.selfOrder.addToCart(
+            this.props.productTemplate,
+            this.state.qty,
+            "",
+            this.getSelectedAttributesValues(),
+            this.state.selectedValues[this.productTemplate.id]?.getAllCustomValues(),
+            {},
+            this.addToOrderOpts,
+            this.addToOrderUiState
+        );
 
         this.goBack();
-    }
-
-    get addToOrderProps() {
-        return {
-            productTmpl: this.props.productTemplate,
-            qty: this.state.qty,
-            customer_note: "",
-            selectedValues: this.getSelectedAttributesValues(),
-            customValues: this.state.selectedValues[this.productTemplate.id]?.getAllCustomValues(),
-            comboValues: {},
-            opts: {},
-        };
     }
 
     goBack() {

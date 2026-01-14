@@ -13,17 +13,21 @@ patch(CartPage.prototype, {
         this.state.couponCode = "";
         this.state.showCode = false;
         this.applyCouponCode = useTrackedAsync(this.applyCouponCode.bind(this));
+        this.selfOrder.updateProgramsAndRewards();
     },
     async pay() {
         if (!this.discountAsked && this.selfOrder.currentOrder.getPartner()) {
+            const discountReward = this.selfOrder.getLoyaltyPrograms("discount", true)
             this.discountAsked = true;
-            this.dialog.add(SelectRewardPopup, {
-                confirm: async (reward) => {
-                    await this.selfOrder.applyReward(reward);
-                },
-                rewardType: "discount",
-            });
-            return;
+            if (discountReward.length > 0) {
+                this.dialog.add(SelectRewardPopup, {
+                    confirm: async (reward) => {
+                        await this.selfOrder.applyReward(reward);
+                    },
+                    rewards: discountReward,
+                });
+                return;
+            }
         }
         await super.pay();
     },
@@ -31,6 +35,7 @@ patch(CartPage.prototype, {
         if (!this.state.couponCode) {
             return;
         }
+        this.selfOrder.currentOrder.updateAppliedCouponCodes();
         if (this.selfOrder.currentOrder.uiState.appliedCode.includes(this.state.couponCode)) {
             this.state.couponCode = "";
             this.notification.add(_t("Coupon code has already been applied"), {
@@ -46,5 +51,47 @@ patch(CartPage.prototype, {
         if (ev.key.toUpperCase() === "ENTER") {
             this.applyCouponCode.call();
         }
-    }
+    },
+    onClickShowCode() {
+        this.state.showCode = !this.state.showCode;
+    },
+    canChangeQuantity(line, increase) {
+        const result = super.canChangeQuantity(...arguments);
+        if (line.is_reward_line && increase) {
+            if (line.reward_id.reward_type === "discount" || (line.reward_id.reward_type === "product" && line.qty + 1 > line.reward_id.reward_product_qty)) {
+                return false;
+            }
+        }
+        return result;
+    },
+    changeQuantity(line, increase) {
+        super.changeQuantity(...arguments);
+        this.selfOrder.updateProgramsAndRewards();
+    },
+    get lines() {
+        const lines = super.lines;
+        return lines.filter((line) => !line.is_reward_line || line.reward_id.reward_type != "discount");
+    },
+    get displayBeforeDiscount() {
+        return this.selfOrder.currentOrder.lines.find((line) => line.is_reward_line && line.reward_id.reward_type === "discount");
+    },
+    getTotalDiscount() {
+        return this.selfOrder.currentOrder.lines.reduce((total, line) => {
+            if (line.is_reward_line && line.reward_id.reward_type === "discount") {
+                return total + line.priceIncl;
+            }
+            return total;
+        }, 0);
+    },
+    getLoyaltyCards() {
+        const partner = this.selfOrder.currentOrder.getPartner();
+        if (!partner) {
+            return [];
+        }
+        const loyaltyCards = this.selfOrder.models["loyalty.card"].filter((card) => card.partner_id?.id === partner?.id && card.program_id.program_type === "loyalty");
+        return loyaltyCards;
+    },
+    getLoyaltyProgramClass(program) {
+        return program.uiState.pointsDifference > 0 ? 'text-success' : 'text-danger';
+    },
 });

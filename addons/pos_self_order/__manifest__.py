@@ -86,6 +86,7 @@
             "point_of_sale/static/src/app/components/orderline/*",
             "point_of_sale/static/src/app/components/centered_icon/*",
             "point_of_sale/static/src/app/components/epos_templates.xml",
+            "point_of_sale/static/src/app/components/price_formatter/*",
             "point_of_sale/static/src/css/pos_receipts.css",
             "point_of_sale/static/src/app/components/receipt/**/*",
             "pos_self_order/static/src/overrides/components/receipt_header/*",

@@ -4,6 +4,9 @@
         <div class="d-flex flex-column flex-grow-1 overflow-y-auto o_self_background o_self_fade"
         t-attf-style="background-image:#{selfOrder.kioskBackgroundImageUrl};background-size: cover; background-position: center;">
             <div class="o_self_payment_page d-flex flex-column flex-grow-1 overflow-y-auto justify-content-center my-auto">
+                <div class="container o_self_container text-center total-amount" t-att-style="selfOrder.config.self_ordering_mode == 'kiosk'? 'font-size: 125px;' : ''">
+                    <PriceFormatter price="selfOrder.formatMonetary(selfOrder.currentOrder.amountTaxes)"/>
+                </div>
                <div class="container o_self_container ">
                     <div t-if="state.selection" class="row align-items-center justify-content-center p-3 ">
                         <button
@@ -11,7 +14,7 @@
                             t-as="payment_method"
                             t-key="payment_method.id"
                             role="button"
-                            class="col-12 col-md-4 m-1 btn btn-light btn-lg d-flex flex-column align-items-center gap-2  px-0 py-5  border border-light shadow-sm overflow-hidden"
+                            class="col-12 col-md-4 m-1 btn btn-light btn-lg d-flex flex-column align-items-center gap-2  px-0 py-5 border border-light shadow-sm overflow-hidden payment-method"
                             t-on-click="() => this.selectMethod(payment_method.id)">
                             <i class="fa fa-credit-card" aria-hidden="true"></i>
                             <span t-esc="payment_method.name" />

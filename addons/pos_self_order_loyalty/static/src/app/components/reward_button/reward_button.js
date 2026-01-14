@@ -2,7 +2,7 @@ import { Component } from "@odoo/owl";
 import { useSelfOrder } from "@pos_self_order/app/services/self_order_service";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
-import { IdentificationPopup } from "@pos_self_order_loyalty/app/components/popup/identification_popup/identification_popup";
+import { BarcodeScannerPopup } from "@pos_self_order_loyalty/app/components/popup/barcode_scanner_popup/barcode_scanner_popup";
 import { SelectRewardPopup } from "@pos_self_order_loyalty/app/components/popup/select_reward_popup/select_reward_popup";
 
 export class RewardButton extends Component {
@@ -19,7 +19,8 @@ export class RewardButton extends Component {
     clickRewardButton() {
         if (this.selfOrder.currentOrder.getPartner() == null) {
             // Open identification popup
-            this.dialog.add(IdentificationPopup, {
+            this.dialog.add(BarcodeScannerPopup, {
+                text: _t("Scan or fill in customer barcode to identify yourself"),
                 confirm: (code) => {
                     this.selfOrder._barcodePartnerAction({code: code});
                 }
@@ -29,7 +30,7 @@ export class RewardButton extends Component {
         // Open reward popup
         this.dialog.add(SelectRewardPopup, {
             confirm: async (reward) => {
-                await this.selfOrder.applyReward(reward);
+                await this.selfOrder.applyRewardFromReward(reward);
             },
             rewardType: "product",
         });

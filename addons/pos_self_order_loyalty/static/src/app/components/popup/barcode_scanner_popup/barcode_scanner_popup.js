@@ -6,9 +6,10 @@ import { isBarcodeScannerSupported } from "@web/core/barcode/barcode_video_scann
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { useService } from "@web/core/utils/hooks";
 
-export class IdentificationPopup extends Component {
-    static template = "pos_self_order_loyalty.IdentificationPopup";
+export class BarcodeScannerPopup extends Component {
+    static template = "pos_self_order_loyalty.BarcodeScannerPopup";
     static props = {
+        text: String,
         confirm: Function,
         close: Function,
     };
@@ -19,11 +20,6 @@ export class IdentificationPopup extends Component {
         this.state = useState({
             code: "",
         });
-        useEffect((partner_id) => {
-            if (partner_id) {
-                this.props.close();
-            }
-        }, () => [this.selfOrder.currentOrder.partner_id])
     }
 
     confirm() {

@@ -7,6 +7,7 @@ patch(selfOrderIndex.prototype, {
         super.setup(...arguments);
         useBarcodeReader({
             client: this.selfOrder._barcodePartnerAction.bind(this.selfOrder),
+            coupon: this.selfOrder._barcodeCouponCodeAction.bind(this.selfOrder),
         });
     },
 });
