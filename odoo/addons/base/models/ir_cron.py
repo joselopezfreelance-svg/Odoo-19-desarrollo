@@ -165,10 +165,17 @@ class IrCron(models.Model):
             self._process_job(cron_cr, job)
         if log_record := next(lr for lr in capture if hasattr(lr, 'exc_info')):
             _exc_type, exception, _traceback = log_record.exc_info
+            e = RuntimeError()
+            e.__cause__ = exception
+            error = {
+                'code': 0,  # we don't care of this code
+                'message': "Odoo Server Error",
+                'data': serialize_exception(e),
+            }
             return {
                 'type': 'ir.actions.client',
-                'tag': ...,
-                'params': serialize_exception(exception),
+                'tag': 'display_exception',
+                'params': error,
             }
         return True
 
