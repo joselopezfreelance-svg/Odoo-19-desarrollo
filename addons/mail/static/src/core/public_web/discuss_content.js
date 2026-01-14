@@ -59,6 +59,7 @@ export class DiscussContent extends Component {
 
     actionPanelAutoOpenFn() {
         const memberListAction = this.threadActions.actions.find((a) => a.id === "member-list");
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
         if (!memberListAction) {
             return;
         }
@@ -70,6 +71,22 @@ export class DiscussContent extends Component {
             } else {
                 this.store.discuss.isMemberPanelOpenByDefault = false;
             }
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+        if (!memberListAction) {
+            return;
+        }
+        if (this.store.discuss.isMemberPanelOpenByDefault) {
+            if (!this.threadActions.activeAction) {
+                memberListAction.open();
+            } else if (this.threadActions.activeAction === memberListAction) {
+                return; // no-op (already open)
+            } else {
+                this.store.discuss.isMemberPanelOpenByDefault = false;
+            }
+=======
+        if (memberListAction && this.store.discuss.isMemberPanelOpenByDefault) {
+            memberListAction.open();
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
         }
     }
 

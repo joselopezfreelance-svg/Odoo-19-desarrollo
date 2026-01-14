@@ -50,7 +50,12 @@ test("Can invite a partner to a livechat channel", async () => {
     });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Members']");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+=======
+    await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await click("button[title='Invite People']");
     await click("input", {
         parent: [".o-discuss-ChannelInvitation-selectable", { text: "James" }],
@@ -91,7 +96,12 @@ test("Available operators come first", async () => {
     });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Members']");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+=======
+    await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await click("button[title='Invite People']");
     await contains(".o-discuss-ChannelInvitation-selectable", { count: 2 });
     await contains(":nth-child(1 of .o-discuss-ChannelInvitation-selectable)", { text: "Ron" });
@@ -148,7 +158,12 @@ test("Partners invited most frequently by the current user come first", async ()
     await start();
     await openDiscuss();
     await click(".o-mail-DiscussSidebarChannel", { text: "Visitor #1" });
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Members']");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+=======
+    await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await click("button[title='Invite People']");
     await click("input", { parent: [".o-discuss-ChannelInvitation-selectable", { text: "John" }] });
     await click("button:enabled", { text: "Invite" });
@@ -192,7 +207,12 @@ test("shows operators are in call", async () => {
     });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Members']");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+=======
+    await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await click("[title='Invite People']");
     await contains(".o-discuss-ChannelInvitation-selectable:contains('bob in a call')");
     await contains(".o-discuss-ChannelInvitation-selectable:contains('john')");
@@ -229,7 +249,12 @@ test("Operator invite shows livechat_username", async () => {
     await start();
     await openDiscuss();
     await click(".o-mail-DiscussSidebarChannel", { text: "Visitor #1" });
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Members']");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+=======
+    await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await click("button[title='Invite People']");
     await contains("input", {
         parent: [".o-discuss-ChannelInvitation-selectable", { text: "Johnny" }],

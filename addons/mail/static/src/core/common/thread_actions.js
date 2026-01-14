@@ -111,8 +111,192 @@ export class ThreadAction extends Action {
     }
 
     get params() {
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
         const thread = this.threadFn();
         return Object.assign(super.params, { channel: thread?.channel, thread });
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+        return Object.assign(super.params, { thread: this.threadFn() });
+    }
+
+    /** Optional component that is used as action panel of this component, i.e. when action is active. */
+    get actionPanelComponent() {
+        return this.definition.actionPanelComponent;
+    }
+
+    /** Condition to display the action panel component of this action. */
+    get actionPanelComponentCondition() {
+        return this.isActive && this.actionPanelComponent && this.condition && !this.popover;
+    }
+
+    /** Props to pass to the action panel component of this action. */
+    get actionPanelComponentProps() {
+        return this.definition.actionPanelComponentProps?.call(this, this.params);
+    }
+
+    /** Closes this action. */
+    close() {
+        if (this.toggle) {
+            this.owner.threadActions.activeAction = this.owner.threadActions.actionStack.pop();
+        }
+        this.definition.close?.call(this, this.params);
+    }
+
+    /** States whether this action is currently active. */
+    get isActive() {
+        return this.id === this.owner.threadActions.activeAction?.id;
+    }
+
+    /** ClassName on name of this action */
+    get nameClass() {
+        return typeof this.definition.nameClass === "function"
+            ? this.definition.nameClass.call(this, this.params)
+            : this.definition.nameClass;
+    }
+
+    /**
+     * @override
+     * @param {MouseEvent} [ev]
+     * @param {object} [param0]
+     * @param {boolean} [param0.keepPrevious] Whether the previous action
+     * should be kept so that closing the current action goes back
+     * to the previous one.
+     * */
+    onSelected(ev, { keepPrevious } = {}) {
+        if (ev) {
+            markEventHandled(ev, "ThreadAction.onSelected");
+        }
+        if (this.toggle && this.isActive) {
+            this.close();
+        } else {
+            this.open({ keepPrevious });
+        }
+    }
+
+    /**
+     * Opens this action.
+     *
+     * @param {object} [param0]
+     * @param {boolean} [param0.keepPrevious] Whether the previous action
+     * should be kept so that closing the current action goes back
+     * to the previous one.
+     * */
+    open({ keepPrevious } = {}) {
+        if (this.toggle) {
+            if (this.owner.threadActions.activeAction) {
+                if (keepPrevious) {
+                    this.owner.threadActions.actionStack.push(
+                        this.owner.threadActions.activeAction
+                    );
+                } else {
+                    this.owner.threadActions.activeAction.close();
+                }
+            }
+            this.owner.threadActions.activeAction = this;
+        }
+        this.definition.open?.call(this, this.params);
+    }
+
+    get panelOuterClass() {
+        return typeof this.definition.panelOuterClass === "function"
+            ? this.definition.panelOuterClass.call(this, this.params)
+            : this.definition.panelOuterClass;
+    }
+
+    /** Determines whether this action is a one time effect or can be toggled (on or off). */
+    get toggle() {
+        return this.definition.toggle;
+=======
+        return Object.assign(super.params, { thread: this.threadFn() });
+    }
+
+    /** Optional component that is used as action panel of this component, i.e. when action is active. */
+    get actionPanelComponent() {
+        return this.definition.actionPanelComponent;
+    }
+
+    /** Condition to display the action panel component of this action. */
+    get actionPanelComponentCondition() {
+        return this.isActive && this.actionPanelComponent && this.condition && !this.popover;
+    }
+
+    /** Props to pass to the action panel component of this action. */
+    get actionPanelComponentProps() {
+        return this.definition.actionPanelComponentProps?.call(this, this.params);
+    }
+
+    /** Closes this action. */
+    close({ nextActiveAction } = {}) {
+        if (this.toggle) {
+            this.owner.threadActions.activeAction = this.owner.threadActions.actionStack.pop();
+        }
+        this.definition.close?.call(this, Object.assign(this.params, { nextActiveAction }));
+    }
+
+    /** States whether this action is currently active. */
+    get isActive() {
+        return this.id === this.owner.threadActions.activeAction?.id;
+    }
+
+    /** ClassName on name of this action */
+    get nameClass() {
+        return typeof this.definition.nameClass === "function"
+            ? this.definition.nameClass.call(this, this.params)
+            : this.definition.nameClass;
+    }
+
+    /**
+     * @override
+     * @param {MouseEvent} [ev]
+     * @param {object} [param0]
+     * @param {boolean} [param0.keepPrevious] Whether the previous action
+     * should be kept so that closing the current action goes back
+     * to the previous one.
+     * */
+    onSelected(ev, { keepPrevious } = {}) {
+        if (ev) {
+            markEventHandled(ev, "ThreadAction.onSelected");
+        }
+        if (this.toggle && this.isActive) {
+            this.close();
+        } else {
+            this.open({ keepPrevious });
+        }
+    }
+
+    /**
+     * Opens this action.
+     *
+     * @param {object} [param0]
+     * @param {boolean} [param0.keepPrevious] Whether the previous action
+     * should be kept so that closing the current action goes back
+     * to the previous one.
+     * */
+    open({ keepPrevious } = {}) {
+        if (this.toggle) {
+            if (this.owner.threadActions.activeAction) {
+                if (keepPrevious) {
+                    this.owner.threadActions.actionStack.push(
+                        this.owner.threadActions.activeAction
+                    );
+                } else {
+                    this.owner.threadActions.activeAction.close({ nextActiveAction: this });
+                }
+            }
+            this.owner.threadActions.activeAction = this;
+        }
+        this.definition.open?.call(this, this.params);
+    }
+
+    get panelOuterClass() {
+        return typeof this.definition.panelOuterClass === "function"
+            ? this.definition.panelOuterClass.call(this, this.params)
+            : this.definition.panelOuterClass;
+    }
+
+    /** Determines whether this action is a one time effect or can be toggled (on or off). */
+    get toggle() {
+        return this.definition.toggle;
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     }
 }
 
