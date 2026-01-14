@@ -335,7 +335,7 @@ class MailActivitySchedule(models.TransientModel):
                 else:
                     responsible = template._determine_responsible(self.plan_on_demand_user_id, record)['responsible']
                 date_deadline = template._get_date_deadline(self.plan_date)
-                record.activity_schedule(
+                record.activity_schedule_from_plan(
                     activity_type_id=template.activity_type_id.id,
                     activity_plan_id=template.plan_id.id,
                     automated=False,
@@ -343,6 +343,7 @@ class MailActivitySchedule(models.TransientModel):
                     summary=template.summary,
                     note=template.note,
                     user_id=responsible.id,
+                    template=template
                 )
                 activity_descriptions.append(
                     _('%(activity)s, assigned to %(name)s, due on the %(deadline)s',

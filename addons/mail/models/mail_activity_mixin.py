@@ -330,6 +330,27 @@ class MailActivityMixin(models.AbstractModel):
 
         return self.env['mail.activity'].search(domain)
 
+    def activity_schedule_from_plan(self, template, **kwargs):
+        """ Schedule an activity originating from an activity plan template.
+        This method is a thin wrapper around ``activity_schedule`` intended for
+        plan-based scheduling. It allows callers to propagate the originating
+        ``mail.activity.plan.template`` to downstream extensions without altering
+        the core activity scheduling API.
+
+        The actual activity creation is delegated to ``activity_schedule`` and
+        post-processing logic can be implemented by overriding the protected hook
+        ``_activity_schedule_from_plan_post_process``.
+
+        :param template: the activity plan template from which the activity is being scheduled
+        :return: the created ``mail.activity`` recordset
+        """
+        activities = self.activity_schedule(**kwargs)
+        self._activity_schedule_from_plan_post_process(activities, template)
+        return activities
+
+    def _activity_schedule_from_plan_post_process(self, activities, template):
+        return
+
     def activity_schedule(self, act_type_xmlid='', date_deadline=None, summary='', note='', **act_values):
         """ Schedule an activity on each record of the current record set.
         This method allow to provide as parameter act_type_xmlid. This is an
