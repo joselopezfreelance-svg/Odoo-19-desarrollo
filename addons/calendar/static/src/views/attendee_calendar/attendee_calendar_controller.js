@@ -60,6 +60,9 @@ export class AttendeeCalendarController extends CalendarController {
                 if (!record.data.name) {
                     await record.update({ name: _t("(No Title)") });
                 }
+                if (record.data.allday) {
+                    await record.update({ show_as: "free" });
+                }
                 const saved = await record.save({ reload: false });
                 if (saved) {
                     this.model.load();
