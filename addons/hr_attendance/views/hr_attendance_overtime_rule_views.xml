@@ -43,8 +43,8 @@
                                 <field name="employee_tolerance" widget="float_time" string="With a tolerance in favor of the employee of"/>
                                 <!-- TIMING -->
                                 <field name="timing_type" widget="radio" string="If the employee works" invisible="base_off != 'timing'"/>
-                                <span class="fw-bold" invisible="base_off != 'timing' or timing_type not in ['work_days', 'non_work_days']">Between</span>
-                                <span class="d-flex gap-1" invisible="base_off != 'timing' or timing_type not in ['work_days', 'non_work_days']">
+                                <span class="fw-bold" invisible="base_off != 'timing' or timing_type not in ['work_days', 'non_work_days', 'public_leave']">Between</span>
+                                <span class="d-flex gap-1" invisible="base_off != 'timing' or timing_type not in ['work_days', 'non_work_days', 'public_leave']">
                                     <field nolabel="1" name="timing_start" widget="float_time" style="width:10ch"/>
                                     <label for="expected_hours_from_contract" string="and"/>
                                     <field nolabel="1" name="timing_stop" widget="float_time" style="width:10ch"/>

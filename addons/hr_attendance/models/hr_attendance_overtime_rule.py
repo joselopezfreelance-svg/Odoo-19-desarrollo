@@ -93,6 +93,7 @@ class HrAttendanceOvertimeRule(models.Model):
         ('work_days', "On any working day"),
         ('non_work_days', "On any non-working day"),
         ('leave', "When employee is off"),
+        ('public_leave', "On a Public holiday"),
         ('schedule', "Outside of a specific schedule"),
         # ('employee', "Outside the employee's working schedule"),
         # ('off_time', "When employee is off"),  # TODO in ..._holidays
@@ -179,6 +180,19 @@ class HrAttendanceOvertimeRule(models.Model):
         ret = _midnight(date) + relativedelta(hours=self.timing_stop)
         return _naive_utc(ret.replace(tzinfo=tz))
 
+    def _get_public_holidays_for_a_country(self, date_start, date_end, company_id):
+        domain = [
+            ('resource_id', '=', False),
+            ('company_id', 'in', company_id.id),
+            ('date_from', '<=', date_end),
+            ('date_to', '>=', date_start),
+            '|',
+            ('calendar_id', '=', False),
+            ('calendar_id', '=', self.resource_calendar_id.id),
+        ]
+
+        return self.env['resource.calendar.leaves'].search(domain)
+
     def _get1_timing_overtime_intervals(self, attendances, version_map):
         self.ensure_one()
         attendances.employee_id.ensure_one()
@@ -243,6 +257,14 @@ class HrAttendanceOvertimeRule(models.Model):
                     tz=tz,
                 )[resource.id]
                 overtime_intervals = Intervals(attendance_intervals, keep_distinct=True) & leave_intervals
+
+            elif self.timing_type == 'public_leaves':
+                public_holidays = self._get_public_holidays_for_a_country(start_dt, end_dt, attendances.employee_id.company_id)
+                public_leaves_intervals = Intervals([
+                    (pleave.date_from, pleave.date_to, self.env['resource.calendar'])
+                    for pleave in public_holidays
+                ])
+                overtime_intervals = Intervals(attendance_intervals, keep_distinct=True) & public_leaves_intervals
 
         if self.employer_tolerance:
             overtime_intervals = Intervals((
@@ -468,7 +490,8 @@ class HrAttendanceOvertimeRule(models.Model):
             'leave': schedules_intervals_by_employee['leave'],
             'schedule': defaultdict(lambda: defaultdict(Intervals)),
             'work_days': defaultdict(),
-            'non_work_days': defaultdict()
+            'non_work_days': defaultdict(),
+            'public_leave': defaultdict(),
         }
 
         for employee in employees:
@@ -484,6 +507,15 @@ class HrAttendanceOvertimeRule(models.Model):
                         datetime.combine(max_check_out, datetime.max.time())
                     )
                 )
+            if 'public_leave' in timing_type_set:
+                public_holidays = self._get_public_holidays_for_a_country(min_check_in, max_check_out, employee.company_id)
+                public_leaves_intervals = Intervals([
+                    (pleave.date_from, pleave.date_to, self.env['resource.calendar'])
+                    for pleave in public_holidays
+                ])
+                full_day_public_intervals = _generate_days_intervals(public_leaves_intervals)
+
+                intervals_by_timing_type['public_leave'][employee] = full_day_public_intervals
         if 'schedule' in timing_type_set:
             for calendar in timing_rule_by_timing_type['schedule'].resource_calendar_id:
                 start_datetime = datetime.combine(min_check_in, datetime.min.time()).replace(tzinfo=UTC) - relativedelta(days=1)  # to avoid timezone shift
