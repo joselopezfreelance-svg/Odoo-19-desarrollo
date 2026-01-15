@@ -303,14 +303,11 @@ export class DiscussChannel extends Record {
             return this.self_member_id.message_unread_counter_ui;
         }
         if (this.discussAppCategory?.id === "channels") {
-            if (this.store.settings.channel_notifications === "no_notif") {
+            const channel_notifications =
+                this.self_member_id?.custom_notifications ||
+                this.store.settings.channel_notifications;
+            if (channel_notifications === "no_notif" || this.self_member_id?.mute_until_dt) {
                 return 0;
-            }
-            if (
-                this.store.settings.channel_notifications === "all" &&
-                !this.self_member_id?.mute_until_dt
-            ) {
-                return this.self_member_id?.message_unread_counter_ui;
             }
         }
         return this.message_needaction_counter;
