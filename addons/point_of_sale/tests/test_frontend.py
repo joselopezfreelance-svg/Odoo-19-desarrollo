@@ -725,12 +725,19 @@ class TestUi(TestPointOfSaleHttpCommon):
         '''Consider this test method to contain a test tour with miscellaneous tests/checks that require admin access.
         '''
         self.product_a.available_in_pos = True
+<<<<<<< 75df201abb3ab066dfee52c51bb2c23a7fe6a234
         self.pos_admin.write({
             'group_ids': [Command.link(self.env.ref('base.group_system').id)],
         })
         self.main_pos_config.write({
             'is_margins_costs_accessible_to_every_user': True,
         })
+||||||| ea405d8de96ec4de945a59b6964d995b122068de
+        self.pos_admin.write({
+            'groups_id': [Command.link(self.env.ref('base.group_system').id)],
+        })
+=======
+>>>>>>> 5dff2d1f41d6f1c62d81cdd7377168bc6ce90df7
         self.assertFalse(self.product_a.is_storable)
         self.main_pos_config.with_user(self.pos_admin).open_ui()
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'CheckProductInformation', login="pos_admin")
