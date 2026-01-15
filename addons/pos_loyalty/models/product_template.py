@@ -39,6 +39,8 @@ class ProductTemplate(models.Model):
             ('pos_config_ids', 'in', [False, config.id]),
         ]).trigger_product_ids
 
+        special_display_products = self.env['product.product'].search([('id', 'in', special_display_products.ids)])
+
         config_data['_pos_special_display_products_ids'] = special_display_products.product_tmpl_id.ids
 
         read_data.extend(missing_product_templates)
