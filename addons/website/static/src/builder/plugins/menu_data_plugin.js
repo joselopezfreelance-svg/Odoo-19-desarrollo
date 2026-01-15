@@ -61,6 +61,11 @@ export class MenuDataPlugin extends Plugin {
             }),
         ],
         is_link_editable_predicates: this.isMenuLink.bind(this),
+        // we consider the container of Contact Us allows inline element at root
+        // to avoid wrapping the button in a <p> or <div>, which would remove
+        // this button if it's empty
+        allow_inline_at_root_predicates: (node) =>
+            node.matches("#o_main_nav .oe_structure_solo .oe_unremovable [contenteditable='true']"),
     };
 
     /**
