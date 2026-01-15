@@ -864,3 +864,108 @@ class TestPurchaseOrder(ValuationReconciliationTestCommon):
                 'debit': 0.0,
             },
         ])
+
+    def test_log_activity_in_po_with_receipt_without_backorders(self):
+        """
+        Checks if a warning note is created in a PO in case a transfer is validated with
+        incomplete quantities and without backorders. This should work for both
+        single-step and multi-step receipts.
+        """
+        expected_note = """<div>
+            Received quantity is less than the ordered quantity for picking
+            <a href="#" data-oe-model="stock.picking" data-oe-id="{receipt.id}">{receipt.name}</a> and no backorder is planned. Manual action may be needed.
+            <div class="mt16">
+                <ul>
+                    <li>
+                        Only 50.0 Units
+                        of product_a
+                        received against the ordered 200.0 Units
+                    </li>
+                </ul><ul>
+                    <li>
+                        Only 5.0 Dozens
+                        of product_b
+                        received against the ordered 20.0 Dozens
+                    </li>
+                </ul>
+            </div>
+        </div>"""
+
+        product_c = self.env['product.product'].create({
+            'name': 'Product C', 'is_storable': True,
+        })
+
+        # Create a PO in a single-step scenario
+        po = self.env['purchase.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [
+                Command.create({
+                    'product_id': self.product_a.id, 'product_qty': 200,
+                }),
+                Command.create({
+                    'product_id': self.product_b.id, 'product_qty': 20,
+                }),
+                Command.create({
+                    'product_id': product_c.id, 'product_qty': 2,
+                }),
+            ],
+        })
+        po.button_confirm()
+        receipt = po.picking_ids
+        # Update quantities: product_a misses 150, product_b misses 5, product_c is complete
+        receipt.move_line_ids.search([('product_id', '=', self.product_a.id)]).write({'quantity': 50})
+        receipt.move_line_ids.search([('product_id', '=', self.product_b.id)]).write({'quantity': 5})
+        receipt.move_line_ids.search([('product_id', '=', product_c.id)]).write({'quantity': 2})
+        # Validate the receipt without creating backorders
+        Form.from_action(self.env, receipt.button_validate()).save().process_cancel_backorder()
+        # A note is created: it mentions 2 incomplete lines and ignores the complete one
+        activity = self.env['mail.activity'].search([
+            ('res_model_id', '=', 'purchase.order'), ('res_id', '=', po.id),
+        ])
+        self.assertEqual(activity.summary, 'Missing products in receipt')
+        self.assertEqual(activity.user_id, self.env.user)
+        self.assertEqual(activity.date_deadline, fields.Date.context_today(self))
+        self.assertEqual(activity.activity_type_id, self.env.ref('mail.mail_activity_data_warning'))
+        self.assertEqual(str(activity.note), expected_note.format(receipt=receipt))
+        # A note should also be created for multi-step receipts
+        self.company_data['default_warehouse'].reception_steps = 'two_steps'
+        # Create the same PO as above
+        multi_step_po = self.env['purchase.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [
+                Command.create({
+                    'product_id': self.product_a.id, 'product_qty': 200,
+                }),
+                Command.create({
+                    'product_id': self.product_b.id, 'product_qty': 20,
+                }),
+                Command.create({
+                    'product_id': product_c.id, 'product_qty': 2,
+                }),
+            ],
+        })
+        multi_step_po.button_confirm()
+        # Confirm the first transfer, keeping original quantities
+        first_step = multi_step_po.picking_ids
+        first_step.button_validate()
+        # There should be no note yet
+        activity = self.env['mail.activity'].search([
+            ('res_model_id', '=', 'purchase.order'), ('res_id', '=', multi_step_po.id),
+        ])
+        self.assertFalse(activity)
+        # Update quantities in the second transfer
+        second_step = first_step._get_next_transfers()
+        second_step.move_line_ids.search([('product_id', '=', self.product_a.id)]).write({'quantity': 50})
+        second_step.move_line_ids.search([('product_id', '=', self.product_b.id)]).write({'quantity': 5})
+        second_step.move_line_ids.search([('product_id', '=', product_c.id)]).write({'quantity': 2})
+        # Validate the second step without creating backorders
+        Form.from_action(self.env, second_step.button_validate()).save().process_cancel_backorder()
+        # A note should be logged in the PO for the second step (Storage), not the first one
+        activity = self.env['mail.activity'].search([
+            ('res_model_id', '=', 'purchase.order'), ('res_id', '=', multi_step_po.id),
+        ])
+        self.assertEqual(activity.summary, 'Missing products in receipt')
+        self.assertEqual(activity.user_id, self.env.user)
+        self.assertEqual(activity.date_deadline, fields.Date.context_today(self))
+        self.assertEqual(activity.activity_type_id, self.env.ref('mail.mail_activity_data_warning'))
+        self.assertEqual(str(activity.note), expected_note.format(receipt=second_step))
