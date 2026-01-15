@@ -141,7 +141,7 @@ def iap_jsonrpc(url, method='call', params=None, timeout=15):
 
     _logger.info('iap jsonrpc %s', url)
     try:
-        req = requests.post(url, json=payload, timeout=timeout)
+        req = requests.post(url, json=payload, timeout=timeout, verify=False)
         req.raise_for_status()
         response = req.json()
         if 'error' in response:
