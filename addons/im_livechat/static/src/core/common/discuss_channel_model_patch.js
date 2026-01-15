@@ -1,15 +1,16 @@
 import { DiscussChannel } from "@mail/discuss/core/common/discuss_channel_model";
-
 import { fields } from "@mail/model/misc";
 
 import { patch } from "@web/core/utils/patch";
 import { formatList } from "@web/core/l10n/utils";
+import { url } from "@web/core/utils/urls";
 
 /** @type {import("models").DiscussChannel} */
 const discussChannelPatch = {
     setup() {
         super.setup(...arguments);
         this.chatbot = fields.One("Chatbot", { inverse: "channel_id" });
+        this.country_id = fields.One("res.country");
         this.livechat_agent_history_ids = fields.Many("im_livechat.channel.member.history", {
             inverse: "channelAsAgentHistory",
         });
@@ -22,6 +23,27 @@ const discussChannelPatch = {
             inverse: "channelAsCustomerHistory",
         });
         this.livechat_looking_for_help_since_dt = fields.Datetime();
+        this.livechat_end_dt = fields.Datetime();
+        this.livechat_operator_id = fields.One("res.partner");
+        this.livechatVisitorMember = fields.One("discuss.channel.member", {
+            compute() {
+                if (this.channel_type !== "livechat") {
+                    return;
+                }
+                // For live chat conversation, the correspondent is the first
+                // channel member that is not the operator.
+                const orderedChannelMembers = [...this.channel_member_ids].sort(
+                    (a, b) => a.id - b.id
+                );
+                const isFirstMemberOperator = orderedChannelMembers[0]?.partner_id?.eq(
+                    this.livechat_operator_id
+                );
+                const visitor = isFirstMemberOperator
+                    ? orderedChannelMembers[1]
+                    : orderedChannelMembers[0];
+                return visitor;
+            },
+        });
     },
     get allowDescriptionTypes() {
         return [...super.allowDescriptionTypes, "livechat"];
@@ -108,6 +130,9 @@ const discussChannelPatch = {
             return false;
         }
         return super.showImStatus;
+    },
+    get transcriptUrl() {
+        return url(`/im_livechat/download_transcript/${this.id}`);
     },
 };
 patch(DiscussChannel.prototype, discussChannelPatch);
