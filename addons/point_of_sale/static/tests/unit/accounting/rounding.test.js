@@ -326,3 +326,25 @@ test("Rouding sale HALF-UP 0.05 with two payment method", async () => {
     expect(order.appliedRounding).toBe(0);
     expect(order.change).toBe(0);
 });
+
+test("Rouding change nearest assymetric", async () => {
+    const store = await setupPosEnv();
+    const cashPm = prepareRoundingVals(store, 1.00, "HALF-UP", false);
+    const order = store.addNewOrder();
+    const product = store.models["product.template"].get(1);
+    order.pricelist_id = false;
+    await store.addLineToOrder(
+        {
+            product_tmpl_id: product,
+            qty: 1,
+        },
+        order
+    );
+
+    store.addPendingOrder([order.id]);
+    order.lines[0].price_unit = 16.50;
+    expect(order.displayPrice).toBe(16.5);
+    const paymentLine = order.addPaymentline(cashPm);
+    paymentLine.data.setAmount(20);
+    expect(order.change).toBe(-3);
+});
