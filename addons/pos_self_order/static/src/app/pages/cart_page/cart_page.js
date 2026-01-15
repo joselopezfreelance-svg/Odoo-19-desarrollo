@@ -192,13 +192,16 @@ export class CartPage extends Component {
         }
     }
 
-    canChangeQuantity(line) {
-        const order = this.selfOrder.currentOrder;
-        const lastChange = order.uiState.lineChanges[line.uuid];
-        if (!lastChange) {
-            return true;
+    canChangeQuantity(line, increase) {
+        if (!increase) {
+            const order = this.selfOrder.currentOrder;
+            const lastChange = order.uiState.lineChanges[line.uuid];
+            if (!lastChange) {
+                return true;
+            }
+            return lastChange.qty < line.qty;
         }
-        return lastChange.qty < line.qty;
+        return true;
     }
 
     canDeleteLine(line) {
@@ -236,7 +239,7 @@ export class CartPage extends Component {
     }
 
     changeQuantity(line, increase) {
-        if (!increase && !this.canChangeQuantity(line)) {
+        if (!this.canChangeQuantity(line, increase)) {
             return;
         }
 
