@@ -26,5 +26,11 @@ export class ProductPricelist extends models.ServerModel {
             display_name: "Test Pricelist 90% (USD)",
             item_ids: [2],
         },
+        {
+            id: 4,
+            name: "Test Pricelist Variants",
+            display_name: "Test Pricelist Variants (USD)",
+            item_ids: [3, 4],
+        },
     ];
 }

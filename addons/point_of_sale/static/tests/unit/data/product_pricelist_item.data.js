@@ -59,5 +59,21 @@ export class ProductPricelistItem extends models.ServerModel {
             pricelist_id: 3,
             percent_price: 90.0,
         },
+        {
+            id: 3,
+            fixed_price: 15.0,
+            compute_price: "fixed",
+            pricelist_id: 4,
+            product_tmpl_id: 18,
+            product_id: 18,
+        },
+        {
+            id: 4,
+            fixed_price: 20.0,
+            compute_price: "fixed",
+            pricelist_id: 4,
+            product_tmpl_id: 18,
+            product_id: 19,
+        },
     ];
 }
