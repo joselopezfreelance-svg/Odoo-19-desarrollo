@@ -284,6 +284,10 @@ export class Thread extends Record {
         return this.channel?.isChatChannel && this.channel?.channel_type !== "group";
     }
 
+    get supportsChannelRename() {
+        return ["channel", "group"].includes(this.channel?.channel_type);
+    }
+
     get displayName() {
         return this.channel?.displayName ?? this.display_name;
     }

@@ -664,7 +664,7 @@ export class DiscussChannel extends Record {
             newName !== this.displayName &&
             ((newName && this.channel?.channel_type === "channel") || this.channel?.isChatChannel)
         ) {
-            if (["channel", "group"].includes(this.channel_type)) {
+            if (this.supportsChannelRename) {
                 this.name = newName;
                 await this.store.env.services.orm.call(
                     "discuss.channel",
