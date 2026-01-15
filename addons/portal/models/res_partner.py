@@ -18,7 +18,7 @@ class ResPartner(models.Model):
             'zipcode', 'vat', 'parent_name',
         }
 
-    def _can_edit_country(self):
+    def can_edit_country(self):
         self.ensure_one()
         return True
 

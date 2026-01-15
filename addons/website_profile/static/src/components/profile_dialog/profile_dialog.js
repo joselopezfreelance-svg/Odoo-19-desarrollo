@@ -43,6 +43,7 @@ export class ProfileDialog extends Component {
             hasError: false,
             emailHasError: false,
             nameHasError: false,
+            canEditCountry: true,
         });
         const websiteDescriptionClass = "website_profile_profile_dialog_website_description";
         useAutofocus({ refName: "name" });
@@ -60,6 +61,7 @@ export class ProfileDialog extends Component {
                         "website",
                         "website_description",
                         "website_published",
+                        "partner_id",
                     ]
                 ),
                 this.orm.searchRead("res.country", [], ["id", "name"]),
@@ -69,6 +71,11 @@ export class ProfileDialog extends Component {
             userData.website_description = markup(userData.website_description || "");
             this.user = reactive(userData, () => this.validate());
             this.countries = countries;
+            const partnerId = userData.partner_id && userData.partner_id[0];
+            if (partnerId) {
+                this.state.canEditCountry = await this.orm.call("res.partner", "can_edit_country", [partnerId]);
+            }
+
             const isInternalUser = await user.hasGroup("base.group_user");
             this.descriptionWysiwygConfig = {
                 allowFile: isInternalUser,
@@ -127,11 +134,18 @@ export class ProfileDialog extends Component {
         if (this.profileImgData != null) {
             data.image_1920 = this.profileImgData;
         }
-        await rpc("/profile/user/save", data);
-        if (this.props.confirm) {
-            await this.props.confirm();
+        try {
+            await rpc("/profile/user/save", data);
+            if (this.props.confirm) {
+                await this.props.confirm();
+            }
+            this.props.close();
+        } catch (e) {
+            const msg = e?.data?.message || e?.message || _t("Update failed.");
+            this.env.services.notification.add(msg, { type: "danger" });
+        } finally {
+            this.state.isProcessing = false;
         }
-        this.props.close();
     }
 
     onUploadProfileImg(file) {

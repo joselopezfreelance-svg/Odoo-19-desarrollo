@@ -454,7 +454,7 @@ class CustomerPortal(Controller):
             ),
             'address_type': address_type,
             'can_edit_vat': can_edit_vat,
-            'can_edit_country': not partner_sudo.country_id or partner_sudo._can_edit_country(),
+            'can_edit_country': not partner_sudo.country_id or partner_sudo.can_edit_country(),
             'callback': callback,
             'country': country_sudo,
             'countries': request.env['res.country'].sudo().search([]),
@@ -672,7 +672,7 @@ class CustomerPortal(Controller):
             )
 
             # Prevent changing the partner country if documents have been issued.
-            if country_change and not partner_sudo._can_edit_country():
+            if country_change and not partner_sudo.can_edit_country():
                 invalid_fields.add('country_id')
                 error_messages.append(_(
                     "Changing your country is not allowed once document(s) have been issued for your"

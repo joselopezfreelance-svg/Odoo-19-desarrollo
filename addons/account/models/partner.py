@@ -754,9 +754,9 @@ class ResPartner(models.Model):
         )
         return bool(invoice)
 
-    def _can_edit_country(self):
+    def can_edit_country(self):
         """ Can't edit `country_id` if there is (non draft) issued invoices. """
-        return super()._can_edit_country() and not self._has_invoice(
+        return super().can_edit_country() and not self._has_invoice(
             [('partner_id', '=', self.id)]
         )
 
