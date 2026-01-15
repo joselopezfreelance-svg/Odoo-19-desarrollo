@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
     <t t-name="point_of_sale.QRPopup">
-        <Dialog size="props.isCustomerDisplay ? 'md' : 'sm'" contentClass="'o_qr_popup rounded-5 p-2 ' + (!state.qrLoaded ? 'd-none' : '')" header="false">
+        <Dialog size="props.isCustomerDisplay ? 'md' : 'sm'" contentClass="'o_qr_popup rounded-5 p-2'" header="false">
             <div class="d-flex flex-column align-items-center" t-att-class="{'pt-2 pb-3':props.isCustomerDisplay}">
                 <h2 class="border-bottom border-dark w-75 text-center pb-1">QR Payment</h2>
-                <img t-att-src="props.qrCode" alt="QR Code" class="my-2 w-75" t-on-load="onQrLoaded" t-on-error="onQrLoaded"/>
+                <div class="qr-container my-2 w-75">
+                    <div
+                        t-if="!state.qrLoaded"
+                        class="skeleton"
+                    />
+                    <img
+                        t-att-src="props.qrCode"
+                        t-on-load="onQrLoaded" t-on-error="onQrLoaded"
+                        t-attf-class="qr_code loaded w-100 {{ state.qrLoaded ? '' : 'd-none' }}"
+                        alt="QR Code"
+                    />
+                </div>
                 <div class="qr-code-amount fs-2">
                     <strong>Amount: <t t-out="props.amount" /></strong>
                 </div>

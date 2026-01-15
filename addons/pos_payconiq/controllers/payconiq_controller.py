@@ -45,7 +45,6 @@ class PayconiqController(http.Controller):
             pos_payment = self.env["pos.payment"].sudo().search([("payconiq_id", "=", payconiq_payment_id)], limit=1)
 
         if not pos_payment or not pos_payment.exists():
-            _logger.warning("Payconiq payment with ID %s not found.", payconiq_payment_id)
             return http.Response("Payment not found.", status=404)
 
         if mode != "test" and signature_payconiq_ppid != pos_payment.payment_method_id.payconiq_ppid:
@@ -59,10 +58,11 @@ class PayconiqController(http.Controller):
                 pos_payment.payment_status = "identified"
             elif payconiq_status == "SUCCEEDED":
                 pos_payment.payment_status = "done"
-                pos_payment.qr_code = None
+                pos_payment.qr_code = False
             elif payconiq_status in ("AUTHORIZATION_FAILED", "FAILED", "EXPIRED", "CANCELLED"):
                 pos_payment.payment_status = "retry"
-                pos_payment.qr_code = None
+                pos_payment.qr_code = False
+                pos_payment.payconiq_id = False
 
             pos_order = pos_payment.pos_order_id
             pos_order.config_id._notify(

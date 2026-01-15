@@ -12,6 +12,13 @@ patch(PosStore.prototype, {
         );
     },
 
+    predicateGetPaymentToForceCancel(payment) {
+        return (
+            super.predicateGetPaymentToForceCancel(...arguments) ||
+            (payment.payment_provider === "payconiq" && payment.payment_status === "waiting")
+        );
+    },
+
     async handlePayconiqNotification({ payment_id, payconiq_status }) {
         const paymentLine = this.models["pos.payment"].get(payment_id);
         if (!paymentLine) {

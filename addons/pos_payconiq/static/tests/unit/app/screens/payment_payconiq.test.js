@@ -72,9 +72,7 @@ describe("sendPaymentRequest", () => {
             }
 
             // Payment status is updated inside `handlePaymentResponse`, so it remains unchanged here
-            // However, it's not 'waiting', because even if we do a setPaymentStatus('waiting') in sendPaymentRequest,
-            // the callRelated refreshes the paymentline and its status goes back to 'pending' since the 'waiting' was not yet saved server-side.
-            expect(paymentline.payment_status).toBe("pending");
+            expect(paymentline.payment_status).toBe("waiting");
         }
     });
 });

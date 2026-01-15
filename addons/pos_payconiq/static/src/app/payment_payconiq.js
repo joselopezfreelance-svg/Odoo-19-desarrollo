@@ -71,7 +71,6 @@ export class PaymentPayconiq extends PaymentInterface {
         };
 
         try {
-            await this.pos.syncAllOrders({ orders: [order] });
             await this.pos.data.callRelated(
                 "pos.payment.method",
                 "cancel_payconiq_payment",

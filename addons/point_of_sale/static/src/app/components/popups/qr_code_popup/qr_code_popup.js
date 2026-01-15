@@ -24,7 +24,10 @@ export class QRPopup extends Component {
     }
 
     onQrLoaded() {
-        this.state.qrLoaded = true;
+        // Force the skeleton to avoid flashing effect
+        setTimeout(() => {
+            this.state.qrLoaded = true;
+        }, 150);
     }
 
     confirm() {

@@ -135,7 +135,7 @@ export const useVivaApp = (validateCallback) => {
                 }
             }
 
-            line.setPaymentStatus("waitingCard");
+            line.setPaymentStatus("waitingCustomerAction");
             window.open(url, "_self");
         } catch {
             line.delete();

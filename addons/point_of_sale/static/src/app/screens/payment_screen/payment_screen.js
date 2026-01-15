@@ -312,6 +312,7 @@ export class PaymentScreen extends Component {
         const finalizeDeletion = () => {
             this.currentOrder.removePaymentline(line);
             this.numberBuffer.reset();
+            this.pos.syncAllOrders({ orders: [this.currentOrder] });
         };
         const status = line.getPaymentStatus();
         const cancelableStatuses = ["waiting", "waitingCustomerAction", "timeout", "identified"];

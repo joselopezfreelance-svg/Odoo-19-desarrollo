@@ -86,7 +86,7 @@ class TestModels(TestPayconiq, CommonPosTest):
     # Payment Methods
     # --------------------------
     def test_default_payment_methods(self):
-        default_methods = self.main_pos_config._default_payment_methods()
+        default_methods = self.env['pos.config']._default_payment_methods()
         payconiq_methods = [method for method in default_methods if method.payment_provider == 'payconiq']
 
         # Has display methods

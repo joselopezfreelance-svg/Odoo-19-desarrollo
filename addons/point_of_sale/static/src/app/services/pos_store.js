@@ -163,24 +163,21 @@ export class PosStore extends WithLazyGetterTrap {
             this.syncAllOrdersDebounced();
         });
 
-        this.handleQRPaymentLines();
+        this.paymentsToForceCancel = this.getPaymentToForceCancel();
     }
 
-    handleQRPaymentLines() {
-        // Ensure that all Bank QR payments in the 'waiting' status are automatically set to 'retry'
-        // when the POS session is started or restarted.
-        const order = this.getOrder();
-        if (!order) {
-            return;
-        }
-        order.payment_ids?.forEach((payment) => {
-            if (
-                payment.payment_method_id.useBankQrCode &&
-                payment.getPaymentStatus() === "waiting"
-            ) {
-                payment.setPaymentStatus("retry");
-            }
-        });
+    getPaymentToForceCancel() {
+        const orders = this.getOpenOrders();
+        const payments = orders.flatMap((order) =>
+            order.payment_ids
+                .filter(this.predicateGetPaymentToForceCancel)
+                .map((payment) => payment.id)
+        );
+        return new Set(payments);
+    }
+
+    predicateGetPaymentToForceCancel(payment) {
+        return payment.useBankQrCode && payment.getPaymentStatus() === "waiting";
     }
 
     async searchProductsFromDB() {
@@ -2643,6 +2640,7 @@ export class PosStore extends WithLazyGetterTrap {
         if (!paymentline.qr_code) {
             return;
         }
+        this.closeQrCode();
         const closer = this.dialog.add(QRPopup, {
             qrCode: paymentline.qr_code,
             amount: this.env.utils.formatCurrency(paymentline.amount),

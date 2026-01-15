@@ -143,8 +143,13 @@ export class PosPayment extends Base {
         if (this.useTerminal) {
             this.setPaymentStatus("waitingCancel");
         }
-        const isCancelSuccessful = await this.payment_interface.sendPaymentCancel(order, this.uuid);
-        return this.handlePaymentCancelResponse(isCancelSuccessful);
+        try {
+            const success = await this.payment_interface.sendPaymentCancel(order, this.uuid);
+            return this.handlePaymentCancelResponse(success);
+        } catch (error) {
+            this.handlePaymentCancelResponse(false);
+            throw error;
+        }
     }
 
     handlePaymentCancelResponse(isCancelSuccessful) {
@@ -162,8 +167,13 @@ export class PosPayment extends Base {
         if (this.useTerminal) {
             this.setPaymentStatus("reversing");
         }
-        const isReversalSuccessful = await this.payment_interface.sendPaymentReversal(this.uuid);
-        return this.handlePaymentReversalResponse(isReversalSuccessful);
+        try {
+            const success = await this.payment_interface.sendPaymentReversal(this.uuid);
+            return this.handlePaymentReversalResponse(success);
+        } catch (error) {
+            this.handlePaymentReversalResponse(false);
+            throw error;
+        }
     }
 
     handlePaymentReversalResponse(isReversalSuccessful) {

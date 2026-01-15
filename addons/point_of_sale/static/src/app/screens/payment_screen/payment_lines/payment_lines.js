@@ -27,6 +27,17 @@ export class PaymentScreenPaymentLines extends Component {
         this.ui = useService("ui");
         this.pos = usePos();
         this.dialog = useService("dialog");
+
+        this.forceCancelPayments();
+    }
+
+    forceCancelPayments() {
+        for (const payment of this.props.paymentLines) {
+            if (this.pos.paymentsToForceCancel.has(payment.id)) {
+                this.props.sendForceCancel(payment);
+                this.pos.paymentsToForceCancel.delete(payment.id);
+            }
+        }
     }
 
     async selectLine(paymentline) {
