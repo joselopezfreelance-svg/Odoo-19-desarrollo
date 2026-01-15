@@ -285,30 +285,43 @@ class StockMove(models.Model):
                     sum_of_lots = 0
                     for lot in line.pack_lot_ids.filtered(lambda l: l.lot_name):
                         qty = 1 if line.product_id.tracking == 'serial' else abs(line.qty)
-                        ml_vals = dict(move._prepare_move_line_vals(qty))
                         if existing_lots:
                             existing_lot = existing_lots.filtered_domain([('product_id', '=', line.product_id.id), ('name', '=', lot.lot_name)])
-                            quant = self.env['stock.quant']
+                            quants = self.env['stock.quant']
                             if existing_lot:
-                                quant = self.env['stock.quant'].search(
+                                quants = self.env['stock.quant'].search(
                                     [('lot_id', '=', existing_lot.id), ('quantity', '>', '0.0'), ('location_id', 'child_of', move.location_id.id)],
                                     order='id desc',
-                                    limit=1
                                 )
-                                if quant:
+                            qty_remaining = qty
+                            quant_num = 0
+                            while qty_remaining > 0:
+                                ml_vals = dict(move._prepare_move_line_vals(qty))
+                                qty_chg = qty_remaining
+                                if len(quants) > quant_num:
+                                    quant = quants[quant_num]
+                                    quant_num += 1
+                                    qty_chg = min(qty_remaining, quant.quantity)
                                     ml_vals.update({
                                         'quant_id': quant.id,
+                                        'quantity': qty_chg
                                     })
                                 else:
                                     ml_vals.update({
                                         'lot_name': existing_lot.name,
                                         'lot_id': existing_lot.id,
                                     })
+                                move_lines_to_create.append(ml_vals)
+                                mls_qties.append(qty_chg)
+                                sum_of_lots += qty_chg
+                                qty_remaining -= qty_chg
                         else:
+                            ml_vals = dict(move._prepare_move_line_vals(qty))
                             ml_vals.update({'lot_name': lot.lot_name})
-                        move_lines_to_create.append(ml_vals)
-                        mls_qties.append(qty)
-                        sum_of_lots += qty
+                            move_lines_to_create.append(ml_vals)
+                            mls_qties.append(qty)
+                            sum_of_lots += qty
+
             self.env['stock.move.line'].create(move_lines_to_create)
         else:
             for move in moves_remaining:

@@ -1281,15 +1281,16 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
             'location_id': self.warehouse.lot_stock_id.id,
         })
 
+        lot_1001 = self.env['stock.lot'].create({
+                'name': '1001',
+                'product_id': self.product.id,
+                'location_id': self.shelf_1.id,
+            })
         quants = self.env['stock.quant'].with_context(inventory_mode=True).create({
             'product_id': self.product.id,
             'inventory_quantity': 1,
             'location_id': self.shelf_1.id,
-            'lot_id': self.env['stock.lot'].create({
-                'name': '1001',
-                'product_id': self.product.id,
-                'location_id': self.shelf_1.id,
-            }).id,
+            'lot_id': lot_1001.id,
         })
         quants |= self.env['stock.quant'].with_context(inventory_mode=True).create({
             'product_id': self.product.id,
@@ -1301,6 +1302,12 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
                 'location_id': self.shelf_2.id,
             }).id,
         })
+        quants |= self.env['stock.quant'].with_context(inventory_mode=True).create({
+            'product_id': self.product.id,
+            'inventory_quantity': 3,
+            'location_id': self.shelf_2.id,
+            'lot_id': lot_1001.id,
+        })
         quants.action_apply_inventory()
 
         partner_test = self.env['res.partner'].create({'name': 'Test Partner'})
@@ -1310,22 +1317,28 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
             'order_line': [(0, 0, {
                 'product_id': self.product.id,
                 'name': self.product.name,
-                'product_uom_qty': 3,
+                'product_uom_qty': 6,
                 'product_uom': self.product.uom_id.id,
                 'price_unit': self.product.lst_price,
             })],
         })
         sale_order.action_confirm()
+        self.assertEqual(sale_order.order_line.move_ids.move_lines_count, 3)
         self.main_pos_config.open_ui()
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_multiple_lots_sale_order', login="accountman")
         self.main_pos_config.current_session_id.action_pos_session_close()
-        mls = self.env["stock.move.line"].search([('picking_code', '=', 'outgoing'), ('product_id', '=', self.product.id)], limit=2)
-        self.assertEqual(sum(mls.mapped('quantity')), 3)
-        self.assertEqual(len(mls), 2)
+        mls = self.env["stock.move.line"].search([('picking_code', '=', 'outgoing'), ('product_id', '=', self.product.id)], limit=3)
+        self.assertEqual(sum(mls.mapped('quantity')), 6)
+        self.assertEqual(len(mls), 3)
         self.assertEqual(mls[0].lot_id.name, '1001')
-        self.assertEqual(mls[0].quantity, 1)
-        self.assertEqual(mls[1].lot_id.name, '1002')
-        self.assertEqual(mls[1].quantity, 2)
+        self.assertEqual(mls[0].quantity, 3)
+        self.assertEqual(mls[0].location_id.name, 'Shelf 2')
+        self.assertEqual(mls[1].lot_id.name, '1001')
+        self.assertEqual(mls[1].quantity, 1)
+        self.assertEqual(mls[1].location_id.name, 'Shelf 1')
+        self.assertEqual(mls[2].lot_id.name, '1002')
+        self.assertEqual(mls[2].quantity, 2)
+        self.assertEqual(mls[2].location_id.name, 'Shelf 2')
 
     def test_import_so_to_pos_no_existing_lot(self):
         self.product = self.env['product.product'].create({
