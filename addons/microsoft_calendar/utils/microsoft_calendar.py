@@ -134,6 +134,21 @@ class MicrosoftCalendarService():
         return MicrosoftEvent(events)
 
     @requires_auth_token
+    def set_outlook_email(self, token=None, timeout=TIMEOUT):
+        url = '/v1.0/me'
+        headers = {'Content-type': 'application/json', 'Authorization': 'Bearer %s' % token}
+        try:
+            status, user_info, _ = self.microsoft_service._do_request(url, {}, headers, method='GET', timeout=timeout)
+            if status == 200:
+                # 'mail' can be None for some accounts, fall back to userPrincipalName
+                email = user_info.get('mail') or user_info.get('userPrincipalName')
+                if email:
+                    self.microsoft_service.env.user._set_microsoft_email(email)
+                    print(self.microsoft_service.env.user)
+        except Exception as e:
+            pass  # TODO: Error handling
+
+    @requires_auth_token
     def get_events(self, sync_token=None, token=None, timeout=TIMEOUT):
         """
         Retrieve all the events that have changed (added/updated/removed) from Microsoft Outlook.
@@ -203,7 +218,7 @@ class MicrosoftCalendarService():
         return bool(user.sudo().microsoft_calendar_rtoken)
 
     def _get_calendar_scope(self):
-        return 'offline_access openid Calendars.ReadWrite'
+        return 'offline_access openid profile email User.Read Calendars.ReadWrite'
 
     def _microsoft_authentication_url(self, from_url='http://www.odoo.com'):
         redirect_uri = self.microsoft_service.get_base_url() + '/microsoft_account/authentication'

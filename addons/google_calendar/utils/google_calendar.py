@@ -28,6 +28,18 @@ class GoogleCalendarService():
         self.google_service = google_service
 
     @requires_auth_token
+    def set_google_email(self, token=None, timeout=TIMEOUT):
+        headers = {'Content-type': 'application/json'}
+        params = {'access_token': token}
+        url = '/oauth2/v2/userinfo'
+        try:
+            status, mail_info, _ = self.google_service._do_request(url, params, headers, method='GET', timeout=timeout)
+            if status == 200:
+                self.google_service.env.user.res_users_settings_id._set_google_calendar_email(mail_info['email'])
+        except Exception as e:
+            pass # TODO: Error handling
+
+    @requires_auth_token
     def get_events(self, sync_token=None, token=None, event_id=None, timeout=TIMEOUT):
         url = "/calendar/v3/calendars/primary/events"
         if event_id:
@@ -117,7 +129,7 @@ class GoogleCalendarService():
 
     def _get_calendar_scope(self, RO=False):
         readonly = '.readonly' if RO else ''
-        return 'https://www.googleapis.com/auth/calendar%s' % (readonly)
+        return 'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/calendar%s' % (readonly)
 
     def _google_authentication_url(self, from_url='http://www.odoo.com'):
         state = {
