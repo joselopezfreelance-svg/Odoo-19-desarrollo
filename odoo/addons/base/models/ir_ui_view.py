@@ -1046,18 +1046,39 @@ actual arch.
         self.ensure_one()
         return self._get_combined_archs()[0]
 
-    def _get_combined_archs(self):
+    def _get_combined_archs_parented_views(self):
         """ Return the arch of ``self`` (as an etree) combined with its inherited views. """
+        root_ids = []
         parented = []
-        roots = self.env['ir.ui.view']
         for root in self:
-            parented.append(view_ids := [])
+            root_id, view_ids = root.__get_combined_archs_parented_views(views=self)
+            root_ids.append(root_id)
+            parented.append(view_ids)
+        return tuple(root_ids), tuple(parented)
+
+    @tools.ormcache('self.id', cache='templates')
+    def __get_combined_archs_parented_views(self, views=None, value=None):
+        """ Return the arch of ``self`` (as an etree) combined with its inherited views. """
+        if value is not None:
+            return value
+
+        for view in views:
+            root = view
+            view_ids = []
             while True:
-                view_ids.append(root.id)
+                view_ids.append((root.id, root.write_date))
                 if not root.inherit_id:
-                    roots += root
                     break
                 root = root.inherit_id
+            view.__get_combined_archs_parented_views(value=(root.id, tuple(view_ids)))  # orm cache insersion
+
+        return self.__get_combined_archs_parented_views()
+
+    def _get_combined_archs(self):
+        root_ids, parented_views = self._get_combined_archs_parented_views()
+        roots = self.browse(root_ids)
+        parented = [[info[0] for info in parented] for parented in parented_views]
+
         views = self.env['ir.ui.view'].browse(unique(view_id for view_ids in parented for view_id in view_ids))
 
         # Add inherited views to the list of loading forced views
