@@ -17,6 +17,29 @@ class Test_Access_RightSome_Obj(models.Model):
     forbidden3 = fields.Integer(groups=fields.NO_ACCESS)
 
 
+class Test_Access_RightContainer(models.Model):
+    _name = 'test_access_right.container'
+    _description = 'Test Access Right Container'
+
+    some_ids = fields.Many2many('test_access_right.some_obj', 'test_access_right_rel', 'container_id', 'some_id')
+
+
+class Test_Access_RightInherits(models.Model):
+    _name = 'test_access_right.inherits'
+    _description = 'Object for testing related access rights'
+
+    _inherits = {'test_access_right.some_obj': 'some_id'}
+
+    some_id = fields.Many2one('test_access_right.some_obj', required=True, ondelete='restrict')
+
+
+class Test_Access_RightChild(models.Model):
+    _name = 'test_access_right.child'
+    _description = 'Object for testing company ir rule'
+
+    parent_id = fields.Many2one('test_access_right.some_obj')
+
+
 class Test_Access_RightObj_Categ(models.Model):
     _name = 'test_access_right.obj_categ'
     _description = "Context dependent searchable model"
@@ -28,3 +51,14 @@ class Test_Access_RightObj_Categ(models.Model):
         if self.env.context.get('only_media'):
             domain += [('name', '=', 'Media')]
         return super().search_fetch(domain, field_names, offset, limit, order)
+
+
+class Test_Access_RightTicket(models.Model):
+    """We want to simulate a record that would typically be accessed by a portal user,
+       with a relational field to records that could not be accessed by a portal user.
+    """
+    _name = 'test_access_right.ticket'
+    _description = 'Fake ticket For Test Access Right'
+
+    name = fields.Char()
+    message_partner_ids = fields.Many2many(comodel_name='res.partner')
