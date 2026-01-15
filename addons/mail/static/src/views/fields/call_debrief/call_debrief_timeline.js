@@ -1,13 +1,6 @@
 /** @odoo-module **/
 
-import {
-    Component,
-    onWillUnmount,
-    useRef,
-    useState,
-    onWillStart,
-    onWillUpdateProps,
-} from "@odoo/owl";
+import { Component, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { formatDuration } from "./call_debrief_utils";
 
 export class CallDebriefTimeline extends Component {
@@ -15,10 +8,9 @@ export class CallDebriefTimeline extends Component {
     static props = {
         totalDuration: { type: Number },
         transcriptLines: { type: Array, optional: true },
-        playableArtifacts: { type: Array },
+        media: { type: Object, optional: true },
         onSeek: { type: Function },
         currentTime: { type: Number, optional: true },
-        activeArtifact: { type: Object, optional: true },
     };
 
     setup() {
@@ -49,13 +41,12 @@ export class CallDebriefTimeline extends Component {
         return `left: ${(this.props.currentTime / this.props.totalDuration) * 100}%;`;
     }
 
-    _stylePositionMediaSegment(mediaSegment) {
-        if (!this.props.totalDuration) {
+    _stylePositionMediaSegment(media) {
+        if (!this.props.totalDuration || !media) {
             return `top: 0px; left: 0%; width: 0%;`;
         }
-        const left = (mediaSegment.callOffsetSec / this.props.totalDuration) * 100;
-        const width = (mediaSegment.duration / this.props.totalDuration) * 100;
-        return `top: 0px; left: ${left}%; width: ${width}%;`;
+        // Since we only have one media starting at 0 and spanning duration
+        return `top: 0px; left: 0%; width: 100%;`;
     }
 
     onDragStart(event) {
@@ -92,13 +83,7 @@ export class CallDebriefTimeline extends Component {
         this.props.onSeek({ timestamp: newTimestamp });
     }
 
-    onMediaSegmentClick(ev, mediaSegment) {
-        ev.stopPropagation();
-        const newTimestamp = this._getTimestampFromClientX(ev.clientX);
-        this.props.onSeek({ timestamp: newTimestamp, artifactId: mediaSegment.id });
-    }
-
-    get formattedTotalDuration() { //TODO duplicated code ?
+    get formattedTotalDuration() {
         return this.formatDuration(this.props.totalDuration);
     }
 }

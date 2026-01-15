@@ -1,21 +1,29 @@
 /** @odoo-module **/
 
-import { Component, useState, onWillStart, useRef, onWillUpdateProps, onMounted, onWillUnmount } from "@odoo/owl";
+import {
+    Component,
+    useState,
+    onWillStart,
+    useRef,
+    onWillUpdateProps,
+    onMounted,
+    onWillUnmount,
+} from "@odoo/owl";
 import { formatDuration } from "./call_debrief_utils";
 import { CallDebriefTimeline } from "./call_debrief_timeline";
 import { CallDebriefMediaControls } from "./call_debrief_media_controls";
-import { parseSRT } from "./parse_srt";
+import { parseTimedText } from "./parse_srt";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
-import { parseDateTime } from "@web/core/l10n/dates";
 
 export class CallDebrief extends Component {
-    static template = "call_debrief.CallDebrief";
+    static template = "mail.CallDebrief";
     static props = {
         ...standardFieldProps,
         callStartDateField: { type: String },
         callEndDateField: { type: String },
+        transcriptField: { type: String, optional: true },
     };
 
     static components = { CallDebriefTimeline, CallDebriefMediaControls };
@@ -24,7 +32,6 @@ export class CallDebrief extends Component {
         this.callStartDate = null;
         this.callEndDate = null;
         this.callDurationSeconds = 0;
-        this.hasPlayableArtifacts = false;
         this.playbackRates = [0.5, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
         this.mediaPlayerRef = useRef("mediaPlayer");
@@ -34,9 +41,7 @@ export class CallDebrief extends Component {
         this.orm = useService("orm");
         this.state = useState({
             currentTime: 0,
-            artifacts: [],
-            selectedPlayableArtifact: null,
-            playableArtifacts: [],
+            media: null, // Single media object { id, type, mediaUrl, ... }
             transcriptLines: [],
             plainTextTranscripts: [],
             hasVideo: false,
@@ -51,11 +56,17 @@ export class CallDebrief extends Component {
         this.onMediaLoadedCallback = null;
         this.formatDuration = formatDuration;
 
-        onWillStart(() => this._loadArtifacts(this.props));
+        onWillStart(() => this._loadMediaAndTranscript(this.props));
 
         onWillUpdateProps(async (nextProps) => {
-            if (this.props.record.resId !== nextProps.record.resId) {
-                await this._loadArtifacts(nextProps);
+            const hasIdChanged = this.props.record.resId !== nextProps.record.resId;
+            const hasMediaChanged =
+                this.props.record.data[this.props.name] !== nextProps.record.data[nextProps.name];
+            const hasTranscriptChanged =
+                this.props.record.data[this.props.transcriptField] !==
+                nextProps.record.data[nextProps.transcriptField];
+            if (hasIdChanged || hasMediaChanged || hasTranscriptChanged) {
+                await this._loadMediaAndTranscript(nextProps);
             }
         });
 
@@ -66,6 +77,10 @@ export class CallDebrief extends Component {
         onWillUnmount(() => {
             window.removeEventListener("keydown", this.onKeyDown);
         });
+    }
+
+    get hasPlayableMedia() {
+        return !!this.state.media;
     }
 
     showFeedback(text) {
@@ -84,7 +99,6 @@ export class CallDebrief extends Component {
      */
     adjustPlaybackRate = (delta) => {
         const currentRate = this.state.playbackRate;
-        // Find the index of the rate in the array that is closest to the current rate.
         let closestIndex = -1;
         let minDiff = Infinity;
         for (let i = 0; i < this.playbackRates.length; i++) {
@@ -118,30 +132,47 @@ export class CallDebrief extends Component {
     }
 
     /**
-     * Main function to load artifacts from the database and normalize them.
+     * Main function to load media and transcript from the database.
      * @param {Object} props - component props
      */
-    async _loadArtifacts(props) {
+    async _loadMediaAndTranscript(props) {
         this.state.error = "";
         if (!this._initCallTiming(props)) {
             return;
         }
 
-        const artifactIds = props.record.data[props.name]?.currentIds || [];
-        if (!artifactIds.length) {
-            this._resetArtifactsState();
-            return;
-        }
-        const modelName = props.record.fields[props.name].relation;
-        const rawArtifacts = await this._fetchArtifacts(modelName, artifactIds);
-        const normalizedArtifacts = rawArtifacts.map((a) => this._normalizeArtifact(a));
-        const validArtifacts = this._filterArtifactsByAbsoluteTime(normalizedArtifacts);
-        this._updateStateFromArtifacts(validArtifacts, modelName);
-    }
+        const mediaData = props.record.data[props.name];
+        const transcriptText = props.record.data[props.transcriptField] || "";
 
-    // -------------------------------------------------------------------------
-    // Data loading helper methods
-    // -------------------------------------------------------------------------
+        let mediaObj = null;
+
+        let attachmentId;
+        if (Array.isArray(mediaData) && mediaData.length > 0) {
+            // TODO can that actually be array?
+            attachmentId = mediaData[0];
+        } else if (mediaData && typeof mediaData === "object" && mediaData.id) {
+            attachmentId = mediaData.id;
+        }
+
+        // Handle Media
+        if (attachmentId) {
+            const [attachment] = await this.orm.read("ir.attachment", [attachmentId], ["mimetype"]);
+            const isVideo = attachment.mimetype?.startsWith("video/");
+            const type = isVideo ? "video" : "audio";
+
+            mediaObj = {
+                id: attachmentId,
+                type: type,
+                mediaUrl: `/web/content/${attachmentId}`,
+                start: this.callStartDate, // TODO this doesn't make sense anymore as we assume that media has to last the whole call
+                end: this.callEndDate, // TODO this doesn't make sense anymore as we assume that media has to last the whole call
+                duration: this.callDurationSeconds,
+                callOffsetSec: 0,
+            };
+        }
+
+        this._updateState(mediaObj, transcriptText);
+    }
 
     /**
      * Resolves call timing (start/end and duration) from parent record.
@@ -153,8 +184,9 @@ export class CallDebrief extends Component {
         const end = props.record.data[props.callEndDateField];
 
         if (!start || !end) {
-            this.state.error = "CallDebrief widget needs start and end datetime from the parent record.";
-            this._resetArtifactsState();
+            this.state.error =
+                "CallDebrief widget needs start and end datetime from the parent record.";
+            this._resetState();
             return false;
         }
         this.callStartDate = start;
@@ -165,85 +197,10 @@ export class CallDebrief extends Component {
     }
 
     /**
-     * Fetch artifacts from the ORM.
-     *
-     * @param {string} modelName - artifact model name
-     * @param {number[]} ids - artifact record ids
-     * @returns {Promise<Object[]>} raw artifacts from the server
+     * Reset all media-related state to a neutral "empty" configuration.
      */
-    _fetchArtifacts(modelName, ids) {
-        const domain = [
-            ["id", "in", ids],
-            ["role", "=", "debrief"],
-            ["hidden_in_debrief", "=", false],
-        ];
-        return this.orm.searchRead(modelName, domain, [
-            "artifact_type",
-            "transcript",
-            "audio",
-            "video",
-            "start",
-            "end",
-        ]);
-    }
-
-    /**
-     * Normalize a raw artifact record coming from ORM
-     * @param {Object} raw - artifact read() result
-     * @returns {Object} normalized artifact
-     */
-    _normalizeArtifact(raw) {
-        const start = raw.start ? parseDateTime(raw.start, { tz: "UTC" }) : null;
-        const end = raw.end ? parseDateTime(raw.end, { tz: "UTC" }) : null;
-        const duration = start && end ? end.diff(start, "seconds").seconds : 0;
-        const callOffsetSec = start ? start.diff(this.callStartDate, "seconds").seconds : 0;
-        return {
-            ...raw,
-            start,
-            end,
-            duration,
-            callOffsetSec, // seconds from call start
-        };
-    }
-
-    /**
-     * Remove artifacts whose absolute timestamps fall outside the call window.
-     * Logs removed artifacts but does not throw.
-     *
-     * @param {Object[]} artifacts - normalized artifacts with start/end as DateTime
-     * @returns {Object[]} filtered artifacts
-     */
-    _filterArtifactsByAbsoluteTime(artifacts) {
-        const validArtifacts = [];
-
-        for (const a of artifacts) {
-            if (a.artifact_type !== "transcript" && (!a.start || !a.end)) {
-                console.warn("[CallDebrief] Non-transcript artifact missing timestamps → dropping:", a);
-                continue;
-            }
-            if (a.start && a.end && (a.start < this.callStartDate || a.end > this.callEndDate || a.start >= a.end)) {
-                console.warn("[CallDebrief] Artifact outside call bounds → dropping:", {
-                    id: a.id,
-                    artifactType: a.artifact_type,
-                    artifactStart: a.start.toISO(),
-                    artifactEnd: a.end.toISO(),
-                    callStart: this.callStartDate.toISO(),
-                    callEnd: this.callEndDate.toISO(),
-                });
-                continue;
-            }
-            validArtifacts.push(a);
-        }
-        return validArtifacts;
-    }
-
-    /**
-     * Reset all artifact-related state to a neutral "empty" configuration.
-     */
-    _resetArtifactsState() {
-        this.state.selectedPlayableArtifact = null;
-        this.state.artifacts = [];
-        this.state.playableArtifacts = [];
+    _resetState() {
+        this.state.media = null;
         this.state.transcriptLines = [];
         this.state.plainTextTranscripts = [];
         this.state.hasVideo = false;
@@ -251,72 +208,57 @@ export class CallDebrief extends Component {
     }
 
     /**
-     * Derive widget state (artifacts, transcript, playable media) from valid artifacts.
-     * @param {Object[]} validArtifacts - normalized and filtered artifacts
-     * @param {string} modelName - artifact model name (for media URLs)
+     * Derive widget state from loaded media and transcript.
+     * @param {Object|null} mediaObj
+     * @param {string} transcriptText
      */
-    _updateStateFromArtifacts(validArtifacts, modelName) {
-        this.state.artifacts = validArtifacts;
+    _updateState(mediaObj, transcriptText) {
+        this.state.media = mediaObj;
         this.state.currentTime = 0;
-        this.state.hasVideo = validArtifacts.some((a) => a.artifact_type === "video");
+        this.state.hasVideo = mediaObj && mediaObj.type === "video";
 
-        // Transcripts
-        this.state.transcriptLines = this._buildTranscriptLines(validArtifacts);
-        this.state.plainTextTranscripts = this._buildPlainTextTranscripts(validArtifacts);
-
-        // Playable audio/video artifacts
-        this.state.playableArtifacts = validArtifacts
-            .filter((a) => a.artifact_type === "audio" || a.artifact_type === "video")
-            .sort((a, b) => a.start.diff(b.start).milliseconds);
-        this.hasPlayableArtifacts = !!this.state.playableArtifacts.length;
-
-        this.state.selectedPlayableArtifact = this.state.playableArtifacts[0] || undefined;
-        if (this.state.selectedPlayableArtifact) {
-            const { id, artifact_type } = this.state.selectedPlayableArtifact;
-            this.state.selectedPlayableArtifact.mediaUrl = `/web/content/${modelName}/${id}/${artifact_type}`;
+        // Handle Transcript
+        if (this._detectTranscriptFormat(transcriptText) === "timed") {
+            this.state.transcriptLines = this._buildTranscriptLines(transcriptText);
+            this.state.plainTextTranscripts = [];
+        } else if (transcriptText) {
+            this.state.transcriptLines = [];
+            this.state.plainTextTranscripts = [transcriptText];
+        } else {
+            this.state.transcriptLines = [];
+            this.state.plainTextTranscripts = [];
         }
     }
 
-    /**
-     * Simple transcript format detection.
-     * @param {string} transcriptText
-     * @returns {'srt'|'plaintext'}
-     */
     _detectTranscriptFormat(transcriptText) {
-        if (transcriptText && transcriptText.includes("-->")) {
-            return "srt";
+        if (!transcriptText) {
+            return "plaintext";
+        }
+        const hasTimestamp = transcriptText.includes("-->");
+        const hasVttHeader = transcriptText.startsWith("WEBVTT");
+        if (hasTimestamp || hasVttHeader) {
+            return "timed";
         }
         return "plaintext";
     }
 
-    /**
-     * Build transcript lines (relative to call start) from all SRT transcript artifacts.
-     * Inserts gaps between lines that are more than GAP_THRESHOLD_SECONDS seconds apart.
-     * @param {Object[]} artifacts - normalized artifacts (with callOffsetSec)
-     * @returns {Object[]} sorted transcript lines
-     */
-    _buildTranscriptLines(artifacts) {
+    _buildTranscriptLines(transcriptText) {
         const lines = [];
         const GAP_THRESHOLD_SECONDS = 5;
 
-        const transcriptArtifacts = artifacts.filter(
-            (a) =>
-                a.artifact_type === "transcript" &&
-                this._detectTranscriptFormat(a.transcript) === "srt"
-        );
+        const parsed = parseTimedText(transcriptText);
+        // Assumes transcript matches media start (offset 0)
+        const callOffsetSec = 0;
 
-        for (const artifact of transcriptArtifacts) {
-            const parsed = parseSRT(artifact.transcript);
-            for (const line of parsed) {
-                const startSecRelToCall = artifact.callOffsetSec + line.startTime;
-                const endSecRelToCall = artifact.callOffsetSec + line.endTime;
-                lines.push({
-                    ...line,
-                    startSecRelToCall,
-                    endSecRelToCall,
-                    isGap: false,
-                });
-            }
+        for (const line of parsed) {
+            const startSecRelToCall = callOffsetSec + line.startTime;
+            const endSecRelToCall = callOffsetSec + line.endTime;
+            lines.push({
+                ...line,
+                startSecRelToCall,
+                endSecRelToCall,
+                isGap: false,
+            });
         }
 
         lines.sort((a, b) => a.startSecRelToCall - b.startSecRelToCall);
@@ -342,130 +284,25 @@ export class CallDebrief extends Component {
         return lines;
     }
 
-    /**
-     * Extracts content from all non-SRT transcript artifacts.
-     * @param {Object[]} artifacts
-     * @returns {string[]}
-     */
-    _buildPlainTextTranscripts(artifacts) {
-        return artifacts
-            .filter(
-                (a) =>
-                    a.artifact_type === "transcript" &&
-                    this._detectTranscriptFormat(a.transcript) === "plaintext"
-            )
-            .map((a) => a.transcript);
-    }
-    // -------------------------------------------------------------------------
-    // Media, timeline and transcript interactions
-    // -------------------------------------------------------------------------
-
-    /**
-     * Updates the master call timeline and propagates the seek down to the media element.
-     * Called by the master timeline (drag/seek), transcript line clicks, media controls.
-     * The reverse (media → master) is handled in `onTimeUpdate`.
-     *
-     * @param {Object} [options]
-     * @param {number} [options.timestamp=this.state.currentTime] - Target time in seconds from call start.
-     * @param {boolean} [options.play=this.state.isPlaying] - Whether playback should resume after seeking.
-     * @param {number|null} [options.artifactId=null] - Explicit artifact id to target.
-     */
     setPlaybackTime = (options = {}) => {
-        const {
-            timestamp = this.state.currentTime,
-            play: autoplay = this.state.isPlaying,
-            artifactId = null,
-        } = options;
+        const { timestamp = this.state.currentTime, play: autoplay = this.state.isPlaying } =
+            options;
 
-        // Update master time and transcript
         this.state.currentTime = timestamp;
         this.updateTranscriptHighlight(timestamp);
 
-        // Resolve which artifact should handle this time
-        const artifactUnderCursor = artifactId
-            ? this.state.playableArtifacts.find((a) => a.id === artifactId)
-            : this._findArtifactForTime(timestamp);
-
-        if (!artifactUnderCursor) {
-            if (this.mediaPlayerRef.el) {
-                this.mediaPlayerRef.el.pause();
-            }
+        if (!this.state.media) {
             return;
         }
 
-        const current = this.state.selectedPlayableArtifact;
-        const isSameArtifact = current && current.id === artifactUnderCursor.id;
-
-        // SAME ARTIFACT → seek inside current media
-        if (isSameArtifact) {
-            if (this.mediaPlayerRef.el) {
-                const mediaTimestamp = timestamp - artifactUnderCursor.callOffsetSec;
-                this.mediaPlayerRef.el.currentTime = mediaTimestamp;
-                if (autoplay) {
-                    this.mediaPlayerRef.el.play().catch((err) => {
-                        if (odoo.debug) {
-                            console.warn(
-                                "CallDebrief couldn't play media when seeking inside current artifact",
-                                {
-                                    error: err,
-                                    targetTimestamp: timestamp,
-                                    artifact: artifactUnderCursor,
-                                    stateSnapshot: JSON.stringify(this.state),
-                                }
-                            );
-                        }
-                    });
-                }
-            }
-            return;
-        }
-
-        // DIFFERENT ARTIFACT → switch source
         if (this.mediaPlayerRef.el) {
-            this.mediaPlayerRef.el.removeEventListener("timeupdate", this.onTimeUpdate);
-            this.pendingMediaSeek = true; // see `onTimeUpdate`
-        }
-        const modelName = this.props.record.fields[this.props.name].relation;
-        artifactUnderCursor.mediaUrl = `/web/content/${modelName}/${artifactUnderCursor.id}/${artifactUnderCursor.artifact_type}`;
-
-        if (autoplay) {
-            // Wait for media to be loaded before seeking/playing it
-            this.onMediaLoadedCallback = () => {
-                if (!this.mediaPlayerRef.el) {
-                    return;
-                }
-                const mediaTimestamp = timestamp - artifactUnderCursor.callOffsetSec;
-                this.mediaPlayerRef.el.currentTime = mediaTimestamp;
+            const mediaTimestamp = timestamp; // offset is 0
+            this.mediaPlayerRef.el.currentTime = mediaTimestamp;
+            if (autoplay) {
                 this.mediaPlayerRef.el.play().catch(() => {});
-            };
-        }
-
-        this.state.selectedPlayableArtifact = artifactUnderCursor;
-    };
-
-    /**
-     * Find the playable artifact (audio/video) that covers a given call-relative timestamp.
-     *
-     * @param {number} timestamp - seconds from call start
-     * @returns {Object|undefined} matching artifact or undefined if none
-     */
-    _findArtifactForTime(timestamp) {
-        const current = this.state.selectedPlayableArtifact;
-        if (current) {
-            if (
-                timestamp >= current.callOffsetSec &&
-                timestamp < current.callOffsetSec + current.duration
-            ) {
-                return current;
             }
         }
-
-        return this.state.playableArtifacts.find(
-            (artifact) =>
-                timestamp >= artifact.callOffsetSec &&
-                timestamp < artifact.callOffsetSec + artifact.duration
-        );
-    }
+    };
 
     /**
     Handles "seeking" on the media element and propagates it up
@@ -473,7 +310,7 @@ export class CallDebrief extends Component {
     * @param {Event} ev - The `timeupdate` event from the media element.
     */
     onTimeUpdate = (ev) => {
-        if (!this.state.selectedPlayableArtifact || ev.target.seeking) {
+        if (!this.state.media || ev.target.seeking) {
             return;
         }
         if (this.pendingMediaSeek != false) {
@@ -482,16 +319,15 @@ export class CallDebrief extends Component {
             return;
         }
 
-        const artifactOffset = this.state.selectedPlayableArtifact.callOffsetSec;
         const mediaCurrentTime = ev.target.currentTime;
-        this.state.currentTime = mediaCurrentTime + artifactOffset;
+        this.state.currentTime = mediaCurrentTime; // offset 0
         this.updateTranscriptHighlight(this.state.currentTime);
     };
 
     /**
      * Runs attached callback once (allows attaching autoplay).
      */
-    _onPlayableArtifactLoaded = () => {
+    _onMediaLoaded = () => {
         const media = this.mediaPlayerRef.el;
         if (media) {
             media.playbackRate = this.state.playbackRate;
@@ -524,7 +360,9 @@ export class CallDebrief extends Component {
                 );
                 if (lineElement) {
                     if (this.highlightedLineRef && this.highlightedLineRef !== lineElement) {
-                        this.highlightedLineRef.classList.remove("o-CallDebrief-transcript-highlight");
+                        this.highlightedLineRef.classList.remove(
+                            "o-CallDebrief-transcript-highlight"
+                        );
                     }
                     lineElement.classList.add("o-CallDebrief-transcript-highlight");
                     this.highlightedLineRef = lineElement;
@@ -658,7 +496,10 @@ export class CallDebrief extends Component {
     };
 
     seekRelative = (delta) => {
-        const newTime = Math.max(0, Math.min(this.callDurationSeconds, this.state.currentTime + delta));
+        const newTime = Math.max(
+            0,
+            Math.min(this.callDurationSeconds, this.state.currentTime + delta)
+        );
         this.setPlaybackTime({ timestamp: newTime });
         const direction = delta > 0 ? "+" : "-";
         this.showFeedback(`${direction} ${Math.abs(delta)}s`);
@@ -702,13 +543,9 @@ export class CallDebrief extends Component {
         this.showFeedback(this.state.isMuted ? "Muted" : "Unmuted");
     };
 
-    seekToArtifactStart = () => {
-        const artifact = this.state.playableArtifacts.find(
-            (a) => a.id === this.state.selectedPlayableArtifact.id
-        );
-        if (artifact) {
-            this.setPlaybackTime({ timestamp: artifact.callOffsetSec });
-        }
+    seekToMediaStart = () => {
+        // Just seek to 0 since offset is always 0 for single media
+        this.setPlaybackTime({ timestamp: 0 });
     };
 }
 
@@ -726,13 +563,18 @@ export const callDebriefField = {
             name: "callEndDateField",
             type: "string",
         },
+        {
+            label: "Transcript Field",
+            name: "transcriptField",
+            type: "string",
+        },
     ],
-    supportedTypes: ["one2many"],
+    supportedTypes: ["many2one"],
     extractProps: ({ options }) => ({
         callStartDateField: options.callStartDateField,
         callEndDateField: options.callEndDateField,
+        transcriptField: options.transcriptField,
     }),
 };
 
 registry.category("fields").add("call_debrief", callDebriefField);
-

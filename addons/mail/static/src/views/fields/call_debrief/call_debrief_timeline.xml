@@ -14,17 +14,16 @@
                     </t>
                 </div>
 
-                <t t-foreach="props.playableArtifacts" t-as="mediaSegment" t-key="mediaSegment.id">
+                <t t-if="props.media">
                     <div
                         t-att-class="{
                             'o-CallDebriefTimeline-line-segment': true,
-                            'o-CallDebriefTimeline-line-segment--video': mediaSegment.artifact_type === 'video',
-                            'o-CallDebriefTimeline-line-segment--audio': mediaSegment.artifact_type === 'audio',
-                            'o-active-segment': props.activeArtifact and props.activeArtifact.id === mediaSegment.id,
+                            'o-CallDebriefTimeline-line-segment--video': props.media.type === 'video',
+                            'o-CallDebriefTimeline-line-segment--audio': props.media.type === 'audio',
+                            'o-active-segment': true,
                         }"
-                        t-on-click="(ev) => this.onMediaSegmentClick(ev, mediaSegment)"
                         t-on-mousedown.stop=""
-                        t-att-style="_stylePositionMediaSegment(mediaSegment)"
+                        t-att-style="_stylePositionMediaSegment(props.media)"
                     />
                 </t>
 

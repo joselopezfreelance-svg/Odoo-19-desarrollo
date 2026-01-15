@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
-    <t t-name="call_debrief.CallDebriefMediaControls" owl="1">
-        <div class="o-CallDebrief-media-controls d-flex justify-content-between align-items-center w-100 position-relative">
+    <t t-name="mail.CallDebriefMediaControls" owl="1">
+        <div class="o-CallDebrief-media-controls p-2 border-top">
             <div class="o_feedback_indicator">
                 <span t-if="props.feedback" t-key="props.feedback.id" class="o_animate_fade" t-esc="props.feedback.text"/>
             </div>
@@ -9,7 +9,7 @@
             <div class="o_media_controls_spacer"/>
 
             <div class="d-flex align-items-center">
-                <button t-on-click="() => this.props.onSeekToArtifactStart()" class="btn btn-secondary btn-sm py-0 rounded-pill me-1" title="Skip to artifact start">
+                <button t-on-click="() => this.props.onSeekToMediaStart()" class="btn btn-secondary btn-sm py-0 rounded-pill me-1" title="Skip to media start">
                     <i class="fa fa-step-backward"/>
                 </button>
                 <button t-on-click="() => this.props.onSeek(-5)" class="btn btn-secondary btn-sm py-0 rounded-pill me-1" title="Skip backward (j, ←)">
@@ -47,8 +47,8 @@
                                 </t>
                             </select>
                         </div>
-                        <div t-if="props.selectedPlayableArtifact">
-                            <a t-att-href="props.selectedPlayableArtifact.mediaUrl" download="download" class="btn btn-secondary btn-sm w-100 py-1 rounded-pill">
+                        <div t-if="props.media">
+                            <a t-att-href="props.media.mediaUrl" download="download" class="btn btn-secondary btn-sm w-100 py-1 rounded-pill">
                                 <i class="fa fa-download"/> Download
                             </a>
                         </div>

@@ -15,14 +15,14 @@
     max-height: 65vh;
 }
 
-.o-CallDebrief-artifacts-container {
+.o-CallDebrief-media-container {
     display: flex;
     gap: 1rem;
     flex-grow: 1;
     min-height: 0;
 }
 
-.o-CallDebrief-artifacts-container--no-video .o-CallDebrief-transcript {
+.o-CallDebrief-media-container--no-video .o-CallDebrief-transcript {
     flex-grow: 0;
     flex-shrink: 0;
     flex-basis: auto;

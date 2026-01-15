@@ -4,22 +4,22 @@ import { Component, useState } from "@odoo/owl";
 import { formatDuration } from "./call_debrief_utils";
 
 export class CallDebriefMediaControls extends Component {
-    static template = "call_debrief.CallDebriefMediaControls";
+    static template = "mail.CallDebriefMediaControls";
     static props = {
-        isPlaying: Boolean,
+        isPlaying: { type: Boolean },
         volume: Number,
         isMuted: Boolean,
         playbackRate: Number,
         playbackRates: Array,
         currentTime: Number,
         totalDuration: Number,
-        selectedPlayableArtifact: { type: Object, optional: true },
+        media: { type: Object, optional: true },
         onTogglePlay: Function,
         onSeek: Function,
         onSetPlaybackRate: Function,
         onSetVolume: Function,
         onToggleMute: Function,
-        onSeekToArtifactStart: Function,
+        onSeekToMediaStart: Function,
         feedback: { type: Object, optional: true },
     };
 
@@ -32,12 +32,12 @@ export class CallDebriefMediaControls extends Component {
 
     get volumeIconClass() {
         if (this.props.isMuted || this.props.volume === 0) {
-            return 'fa fa-volume-off';
+            return "fa fa-volume-off";
         }
         if (this.props.volume < 0.5) {
-            return 'fa fa-volume-down';
+            return "fa fa-volume-down";
         }
-        return 'fa fa-volume-up';
+        return "fa fa-volume-up";
     }
 
     showVolumeSlider() {

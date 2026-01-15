@@ -1,6 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
-    <t t-name="call_debrief.CallDebrief" owl="1">
+    <t t-name="mail.CallDebrief" owl="1">
         <t t-if="state.error">
             <div class="text-danger">
                 <t t-esc="state.error"/>
@@ -11,12 +10,11 @@
                 <CallDebriefTimeline
                     totalDuration="callDurationSeconds"
                     transcriptLines="state.transcriptLines"
-                    playableArtifacts="state.playableArtifacts"
+                    media="state.media"
                     onSeek="setPlaybackTime"
                     currentTime="state.currentTime"
-                    activeArtifact="state.selectedPlayableArtifact"
                 />
-                <t t-if="hasPlayableArtifacts">
+                <t t-if="hasPlayableMedia">
                     <CallDebriefMediaControls
                         isPlaying="state.isPlaying"
                         volume="state.volume"
@@ -25,20 +23,18 @@
                         playbackRates="playbackRates"
                         currentTime="state.currentTime"
                         totalDuration="callDurationSeconds"
-                        selectedPlayableArtifact="state.selectedPlayableArtifact"
+                        media="state.media"
                         feedback="state.feedback"
                         onTogglePlay="togglePlay"
                         onSeek="seekRelative"
                         onSetPlaybackRate="setPlaybackRate"
                         onSetVolume="setVolume"
                         onToggleMute="toggleMute"
-                        onSeekToArtifactStart="seekToArtifactStart"
+                        onSeekToMediaStart="seekToMediaStart"
                     />
                 </t>
-                <t t-else=""></t>
-                <div class="o-CallDebrief-artifacts-container" t-att-class="{ 'o-CallDebrief-artifacts-container--no-video': !state.hasVideo }">
+                <div class="o-CallDebrief-media-container" t-att-class="{ 'o-CallDebrief-media-container--no-video': !state.hasVideo }">
                     <div
-                        t-if="hasTranscriptLines || hasPlainTextTranscript"
                         class="o-CallDebrief-transcript"
                         t-ref="transcriptContainer"
                     >
@@ -57,31 +53,33 @@
                                 </t>
                             </t>
                         </t>
-                        <div t-if="hasPlainTextTranscript" class="o-CallDebrief-plaintext-transcript">
-                            <h3 t-if="hasTranscriptLines" class="mt-4">Other transcripts without timestamps</h3>
+                        <div t-elif="hasPlainTextTranscript" class="o-CallDebrief-plaintext-transcript">
                             <t t-foreach="state.plainTextTranscripts" t-as="transcript" t-key="transcript_index">
                                 <div>
                                     <pre t-esc="transcript"/>
                                 </div>
                             </t>
                         </div>
+                        <div t-else="" class="o_empty_help">
+                            <p>No transcript available.</p>
+                        </div>
                     </div>
                     <div t-if="state.hasVideo" class="o-CallDebrief-video">
-                        <video t-if="state.selectedPlayableArtifact and state.selectedPlayableArtifact.artifact_type === 'video'"
+                        <video t-if="state.media and state.media.type === 'video'"
                                t-ref="mediaPlayer"
-                               t-att-src="state.selectedPlayableArtifact.mediaUrl"
+                               t-att-src="state.media.mediaUrl"
                                style="width: 100%; height: 100%; object-fit: contain;"
-                               t-on-loadeddata="_onPlayableArtifactLoaded"
+                               t-on-loadeddata="_onMediaLoaded"
                                t-on-timeupdate="onTimeUpdate"
                                t-on-play="() => this.state.isPlaying = true"
                                t-on-pause="() => this.state.isPlaying = false"/>
 
                     </div>
-                    <audio t-if="state.selectedPlayableArtifact and state.selectedPlayableArtifact.artifact_type === 'audio'"
+                    <audio t-if="state.media and state.media.type === 'audio'"
                            t-ref="mediaPlayer"
-                           t-att-src="state.selectedPlayableArtifact.mediaUrl"
+                           t-att-src="state.media.mediaUrl"
                            class="d-none"
-                           t-on-loadeddata="_onPlayableArtifactLoaded"
+                           t-on-loadeddata="_onMediaLoaded"
                            t-on-timeupdate="onTimeUpdate"
                            t-on-play="() => this.state.isPlaying = true"
                            t-on-pause="() => this.state.isPlaying = false"/>
