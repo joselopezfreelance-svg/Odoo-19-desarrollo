@@ -449,51 +449,6 @@ class ProjectProject(models.Model):
             project_sql, task_sql, milestone_sql, sale_order_line_sql,
         ])))
 
-    def get_panel_data(self):
-        panel_data = super().get_panel_data()
-        foldable_sections = self._get_foldable_section()
-        if self._show_profitability() and 'revenues' in panel_data['profitability_items']:
-            for section in panel_data['profitability_items']['revenues']['data']:
-                if section['id'] in foldable_sections:
-                    section['isSectionFoldable'] = True
-        return {
-            **panel_data,
-            'show_sale_items': self.allow_billable,
-        }
-
-    def _get_foldable_section(self):
-        return ['materials', 'service_revenues']
-
-    def get_sale_items_data(self, offset=0, limit=None, with_action=True, section_id=None):
-        if not self.env.user.has_group('project.group_project_user'):
-            return {}
-
-        all_sols = self.env['sale.order.line'].sudo().search(
-            self._get_domain_from_section_id(section_id),
-            offset=offset,
-            limit=limit + 1,
-        )
-        display_load_more = False
-        if len(all_sols) > limit:
-            all_sols = all_sols - all_sols[limit]
-            display_load_more = True
-
-        # filter to only get the action for the SOLs that the user can read
-        action_per_sol = all_sols.sudo(False)._filtered_access('read')._get_action_per_item() if with_action else {}
-
-        def get_action(sol_id):
-            """ Return the action vals to call it in frontend if the user can access to the SO related """
-            action, res_id = action_per_sol.get(sol_id, (None, None))
-            return {'action': {'name': action, 'resId': res_id, 'buttonContext': json.dumps({'active_id': sol_id, 'default_project_id': self.id})}} if action else {}
-
-        return {
-            'sol_items': [{
-                **sol_read,
-                **get_action(sol_read['id']),
-            } for sol_read in all_sols.with_context(with_price_unit=True)._read_format(['display_name', 'product_uom_qty', 'qty_delivered', 'qty_invoiced', 'product_uom_id', 'product_id'])],
-            'displayLoadMore': display_load_more,
-        }
-
     def _get_sale_items_domain(self, additional_domain=None):
         sale_items = self.sudo()._get_sale_order_items()
         domain = [
@@ -512,13 +467,6 @@ class ProjectProject(models.Model):
     def _get_domain_from_section_id(self, section_id):
         #  When the sale_timesheet module is not installed, all service products are grouped under the 'service revenues' section.
         return self._get_sale_items_domain([('product_type', '!=' if section_id == 'materials' else '=', 'service')])
-
-    def _show_profitability(self):
-        self.ensure_one()
-        return self.allow_billable and super()._show_profitability()
-
-    def _show_profitability_helper(self):
-        return True
 
     def _get_profitability_labels(self):
         return {
@@ -787,53 +735,6 @@ class ProjectProject(models.Model):
         self._add_invoice_items(domain, profitability_items, with_action=with_action)
         self._add_purchase_items(profitability_items, with_action=with_action)
         return profitability_items
-
-    def _get_stat_buttons(self):
-        buttons = super()._get_stat_buttons()
-        if self.env.user.has_group('sales_team.group_sale_salesman_all_leads'):
-            buttons.append({
-                'icon': 'dollar',
-                'text': self.env._('Sales Orders'),
-                'number': self.sale_order_count,
-                'action_type': 'object',
-                'action': 'action_view_sos',
-                'additional_context': json.dumps({
-                    'create_for_project_id': self.id,
-                }),
-                'show': self.display_sales_stat_buttons and self.sale_order_count > 0,
-                'sequence': 27,
-            })
-        if self.env.user.has_group('sales_team.group_sale_salesman_all_leads'):
-            buttons.append({
-                'icon': 'dollar',
-                'text': self.env._('Sales Order Items'),
-                'number': self.sale_order_line_count,
-                'action_type': 'object',
-                'action': 'action_view_sols',
-                'show': self.display_sales_stat_buttons,
-                'sequence': 28,
-            })
-        if self.env.user.has_group('account.group_account_readonly'):
-            buttons.append({
-                'icon': 'pencil-square-o',
-                'text': self.env._('Invoices'),
-                'number': self.invoice_count,
-                'action_type': 'object',
-                'action': 'action_open_project_invoices',
-                'show': bool(self.account_id) and self.invoice_count > 0,
-                'sequence': 30,
-            })
-        if self.env.user.has_group('account.group_account_readonly'):
-            buttons.append({
-                'icon': 'pencil-square-o',
-                'text': self.env._('Vendor Bills'),
-                'number': self.vendor_bill_count,
-                'action_type': 'object',
-                'action': 'action_open_project_vendor_bills',
-                'show': self.vendor_bill_count > 0,
-                'sequence': 38,
-            })
-        return buttons
 
     def _get_profitability_values(self):
         if not self.allow_billable:

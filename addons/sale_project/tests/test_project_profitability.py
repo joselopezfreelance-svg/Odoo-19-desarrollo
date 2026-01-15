@@ -99,15 +99,6 @@ class TestSaleProjectProfitability(TestProjectProfitabilityCommon, TestSaleCommo
             'amount': -100,
         }])
         self.assertFalse(self.project_non_billable.allow_billable)
-        panel_data = self.project_non_billable.get_panel_data()
-        self.assertFalse(panel_data.get('profitability_items'))
-        self.assertFalse(panel_data.get('profitability_labels'))
-        self.project_non_billable.write({'sale_line_id': self.sale_order.order_line[0].id})
-        panel_data = self.project_non_billable.get_panel_data()
-        self.assertFalse(panel_data.get('profitability_items'),
-                         "Even if the project has a sale order item linked, the project profitability should not be computed since it is not billable.")
-        self.assertFalse(panel_data.get('profitability_labels'),
-                         "Even if the project has a sale order item linked, the project profitability should not be computed since it is not billable.")
 
     def test_project_profitability(self):
         foreign_company = self.company_data_2['company']

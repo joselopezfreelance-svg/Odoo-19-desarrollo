@@ -548,10 +548,3 @@ class TestSaleTimesheetProjectProfitability(TestCommonSaleTimesheet):
             self.project_task_rate._get_profitability_items(False),
             profitability_item_data
         )
-        profitability_before = self.project_task_rate.get_panel_data()['profitability_items']
-        product_profitability_items.active = False
-        profitability_after = self.project_task_rate.get_panel_data()['profitability_items']
-        self.assertEqual(
-            profitability_before,
-            profitability_after,
-        )

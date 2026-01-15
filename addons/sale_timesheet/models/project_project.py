@@ -6,7 +6,7 @@ import json
 from odoo import api, fields, models
 from odoo.fields import Domain
 from odoo.tools import SQL
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import ValidationError
 from odoo.tools.translate import _
 
 
@@ -292,22 +292,6 @@ class ProjectProject(models.Model):
     # ----------------------------
     #  Project Updates
     # ----------------------------
-
-    def get_panel_data(self):
-        panel_data = super().get_panel_data()
-        return {
-            **panel_data,
-            'account_id': self.account_id.id,
-        }
-
-    def _get_foldable_section(self):
-        foldable_section = super()._get_foldable_section()
-        return foldable_section + [
-            'billable_fixed',
-            'billable_milestones',
-            'billable_time',
-            'billable_manual',
-        ]
 
     def _get_sale_order_items_query(self, domain_per_model=None):
         if domain_per_model is None:

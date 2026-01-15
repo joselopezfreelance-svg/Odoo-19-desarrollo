@@ -103,20 +103,6 @@ class ProjectProject(models.Model):
     #  Project Updates
     # ----------------------------
 
-    def _get_stat_buttons(self):
-        buttons = super()._get_stat_buttons()
-        if self.env.user.has_group('purchase.group_purchase_user'):
-            buttons.append({
-                'icon': 'credit-card',
-                'text': self.env._('Purchase Orders'),
-                'number': self.purchase_orders_count,
-                'action_type': 'object',
-                'action': 'action_open_project_purchase_orders',
-                'show': self.purchase_orders_count > 0,
-                'sequence': 36,
-            })
-        return buttons
-
     def _get_profitability_aal_domain(self):
         return Domain.AND([
             super()._get_profitability_aal_domain(),

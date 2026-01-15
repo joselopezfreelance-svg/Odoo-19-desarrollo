@@ -1,14 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import ast
-import json
 
 from collections import defaultdict
-from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.addons.mail.tools.discuss import Store
-from odoo.addons.rating.models import rating_data
 from odoo.exceptions import UserError
 from odoo.fields import Command, Domain
 from odoo.tools import get_lang, float_utils, formatLang, SQL, LazyTranslate
@@ -1032,12 +1029,6 @@ class ProjectProject(models.Model):
         action['display_name'] = _("%(name)s's Milestones", name=self.name)
         return action
 
-    def action_view_tasks_from_project_milestone(self):
-        action = self.env['ir.actions.act_window']._for_xml_id('project.project_milestone_action_view_tasks')
-        action['display_name'] = _("Tasks")
-        action['domain'] = [('milestone_id', 'in', self.milestone_ids.ids)]
-        return action
-
     def action_open_project_form(self):
         return {
             'type': 'ir.actions.act_window',
@@ -1062,34 +1053,6 @@ class ProjectProject(models.Model):
             'color': self.last_update_color,
         }
 
-    def get_panel_data(self):
-        self.ensure_one()
-        if not self.env.user.has_group('project.group_project_user'):
-            return {}
-        show_profitability = self._show_profitability()
-        panel_data = {
-            'user': self._get_user_values(),
-            'buttons': sorted(self._get_stat_buttons(), key=lambda k: k['sequence']),
-            'currency_id': self.currency_id.id,
-            'show_project_profitability_helper': show_profitability and self._show_profitability_helper(),
-            'show_milestones': self.allow_milestones,
-        }
-        if self.allow_milestones:
-            panel_data['milestones'] = self._get_milestones()
-        if show_profitability:
-            profitability_items = self.with_context(active_test=False)._get_profitability_items()
-            if self._get_profitability_sequence_per_invoice_type() and profitability_items and 'revenues' in profitability_items and 'costs' in profitability_items:  # sort the data values
-                profitability_items['revenues']['data'] = sorted(profitability_items['revenues']['data'], key=lambda k: k['sequence'])
-                profitability_items['costs']['data'] = sorted(profitability_items['costs']['data'], key=lambda k: k['sequence'])
-            panel_data['profitability_items'] = profitability_items
-            panel_data['profitability_labels'] = self._get_profitability_labels()
-        return panel_data
-
-    def get_milestones(self):
-        if self.env.user.has_group('project.group_project_user'):
-            return self._get_milestones()
-        return {}
-
     def _get_profitability_labels(self):
         return {}
 
@@ -1100,18 +1063,6 @@ class ProjectProject(models.Model):
         # To be extended to avoid account.move.line overlap between
         # profitability reports.
         return []
-
-    def _get_user_values(self):
-        return {
-            'is_project_user': self.env.user.has_group('project.group_project_user'),
-        }
-
-    def _show_profitability(self):
-        self.ensure_one()
-        return True
-
-    def _show_profitability_helper(self):
-        return self.env.user.has_group('analytic.group_analytic_accounting')
 
     def _get_profitability_aal_domain(self):
         return [('account_id', 'in', self.account_id.ids)]
@@ -1124,73 +1075,6 @@ class ProjectProject(models.Model):
             'revenues': {'data': [], 'total': {'invoiced': 0.0, 'to_invoice': 0.0}},
             'costs': {'data': [], 'total': {'billed': 0.0, 'to_bill': 0.0}},
         }
-
-    def _get_milestones(self):
-        self.ensure_one()
-        return {
-            'data': self.milestone_ids._get_data_list(),
-        }
-
-    def _get_stat_buttons(self):
-        self.ensure_one()
-        closed_task_count = self.task_count - self.open_task_count
-        if self.task_count:
-            number = self.env._(
-                "%(closed_task_count)s / %(task_count)s (%(closed_rate)s%%)",
-                closed_task_count=closed_task_count,
-                task_count=self.task_count,
-                closed_rate=round(100 * closed_task_count / self.task_count),
-            )
-        else:
-            number = self.env._(
-                "%(closed_task_count)s / %(task_count)s",
-                closed_task_count=closed_task_count,
-                task_count=self.task_count,
-            )
-        buttons = [{
-            'icon': 'check',
-            'text': self.label_tasks,
-            'number': number,
-            'action_type': 'object',
-            'action': 'action_view_tasks',
-            'show': True,
-            'sequence': 1,
-        }]
-        if self.rating_count != 0:
-            if self.rating_avg >= rating_data.RATING_AVG_TOP:
-                icon = 'smile-o text-success'
-            elif self.rating_avg >= rating_data.RATING_AVG_OK:
-                icon = 'meh-o text-warning'
-            else:
-                icon = 'frown-o text-danger'
-            buttons.append({
-                'icon': icon,
-                'text': self.env._('Average Rating'),
-                'number': f'{int(self.rating_avg) if self.rating_avg.is_integer() else round(self.rating_avg, 1)} / 5',
-                'action_type': 'object',
-                'action': 'action_view_all_rating',
-                'show': self.show_ratings,
-                'sequence': 15,
-            })
-        if self.env.user.has_group('project.group_project_user'):
-            buttons.append({
-                'icon': 'area-chart',
-                'text': self.env._('Burndown Chart'),
-                'action_type': 'action',
-                'action': 'project.action_project_task_burndown_chart_report',
-                'additional_context': json.dumps({
-                    'active_id': self.id,
-                    'stage_name_and_sequence_per_id': {
-                        stage.id: {
-                            'sequence': stage.sequence,
-                            'name': stage.name
-                        } for stage in self.type_ids
-                    },
-                }),
-                'show': True,
-                'sequence': 60,
-            })
-        return buttons
 
     def _get_profitability_values(self):
         if not self.env.user.has_group('project.group_project_manager'):
