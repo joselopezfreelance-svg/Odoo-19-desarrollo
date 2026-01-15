@@ -213,7 +213,8 @@ class StockMove(models.Model):
 
     @api.onchange('product_uom_qty', 'product_uom')
     def _onchange_product_uom_qty(self):
-        if self.product_uom and self.raw_material_production_id and self.has_tracking == 'none'\
+        if self.product_uom and self.raw_material_production_id \
+            and (not self.has_tracking or self.has_tracking == 'none') \
             and self.state not in ('draft', 'cancel', 'done'):
             mo = self.raw_material_production_id
             new_qty = self.product_uom.round((mo.qty_producing - mo.qty_produced) * self.unit_factor)
