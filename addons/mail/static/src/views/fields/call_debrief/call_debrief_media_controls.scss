@@ -1,4 +1,6 @@
 .o-CallDebrief-media-controls {
+    position: relative;  // positioned ancestor for feedback_indicator
+
     .o_media_controls_spacer {
         flex: 1 1 0;
     }

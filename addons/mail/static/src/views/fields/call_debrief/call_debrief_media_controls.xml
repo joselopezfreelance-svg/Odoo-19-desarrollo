@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mail.CallDebriefMediaControls" owl="1">
-        <div class="o-CallDebrief-media-controls p-2 border-top">
+        <div class="o-CallDebrief-media-controls d-flex align-items-center p-2 border-top">
             <div class="o_feedback_indicator">
                 <span t-if="props.feedback" t-key="props.feedback.id" class="o_animate_fade" t-esc="props.feedback.text"/>
             </div>

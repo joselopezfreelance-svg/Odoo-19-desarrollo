@@ -32,8 +32,9 @@
                         onSeekToMediaStart="seekToMediaStart"
                     />
                 </t>
-                <div class="o-CallDebrief-media-container" t-att-class="{ 'o-CallDebrief-media-container--no-video': !state.hasVideo }">
+                <div class="o-CallDebrief-media-container" t-att-class="{ 'o-CallDebrief-media-container--no-video': !state.hasVideo, 'o-CallDebrief-media-container--no-transcript': !hasTranscript }">
                     <div
+                        t-if="hasTranscript"
                         class="o-CallDebrief-transcript"
                         t-ref="transcriptContainer"
                     >

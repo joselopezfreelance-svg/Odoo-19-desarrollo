@@ -91,6 +91,10 @@ export class CallDebrief extends Component {
         return this.state.plainTextTranscripts.length > 0;
     }
 
+    get hasTranscript() {
+        return this.hasTranscriptLines || this.hasPlainTextTranscript;
+    }
+
     /**
      * Main function to load media and transcript from the database.
      * @param {Object} props - component props
