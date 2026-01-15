@@ -79,49 +79,9 @@ export class CallDebrief extends Component {
         });
     }
 
-    get hasPlayableMedia() {
+    get hasMedia() {
         return !!this.state.media;
     }
-
-    showFeedback(text) {
-        this.state.feedback = { text, id: Date.now() };
-        if (this.feedbackTimeout) {
-            clearTimeout(this.feedbackTimeout);
-        }
-        this.feedbackTimeout = setTimeout(() => {
-            this.state.feedback.text = "";
-        }, 750);
-    }
-
-    /**
-     * Adjusts the playback rate based on the given delta.
-     * @param {number} delta - 1 to increase speed, -1 to decrease speed.
-     */
-    adjustPlaybackRate = (delta) => {
-        const currentRate = this.state.playbackRate;
-        let closestIndex = -1;
-        let minDiff = Infinity;
-        for (let i = 0; i < this.playbackRates.length; i++) {
-            const diff = Math.abs(this.playbackRates[i] - currentRate);
-            if (diff < minDiff) {
-                minDiff = diff;
-                closestIndex = i;
-            }
-        }
-        if (closestIndex === -1) {
-            return;
-        }
-
-        let newIndex = closestIndex + delta;
-        newIndex = Math.max(0, Math.min(newIndex, this.playbackRates.length - 1));
-
-        const newRate = this.playbackRates[newIndex];
-        this.state.playbackRate = newRate;
-        if (this.mediaPlayerRef.el) {
-            this.mediaPlayerRef.el.playbackRate = newRate;
-        }
-        this.showFeedback(`${newRate}x`);
-    };
 
     get hasTranscriptLines() {
         return this.state.transcriptLines.length > 0;
@@ -231,6 +191,7 @@ export class CallDebrief extends Component {
     }
 
     _detectTranscriptFormat(transcriptText) {
+        // TODO logic here feels duplicated
         if (!transcriptText) {
             return "plaintext";
         }
@@ -305,7 +266,7 @@ export class CallDebrief extends Component {
     };
 
     /**
-    Handles "seeking" on the media element and propagates it up
+    Handles "seeking" on the media element when it plays and propagates it up
     to the master timeline and transcript. The reverse (master → media) is handled in `setPlaybackTime`.
     * @param {Event} ev - The `timeupdate` event from the media element.
     */
@@ -480,6 +441,50 @@ export class CallDebrief extends Component {
                 break;
         }
     };
+
+    /**
+     * Adjusts the playback rate based on the given delta.
+     * @param {number} delta - 1 to increase speed, -1 to decrease speed.
+     */
+    adjustPlaybackRate = (delta) => {
+        const currentRate = this.state.playbackRate;
+        let closestIndex = -1;
+        let minDiff = Infinity;
+        for (let i = 0; i < this.playbackRates.length; i++) {
+            const diff = Math.abs(this.playbackRates[i] - currentRate);
+            if (diff < minDiff) {
+                minDiff = diff;
+                closestIndex = i;
+            }
+        }
+        if (closestIndex === -1) {
+            return;
+        }
+
+        let newIndex = closestIndex + delta;
+        newIndex = Math.max(0, Math.min(newIndex, this.playbackRates.length - 1));
+
+        const newRate = this.playbackRates[newIndex];
+        this.state.playbackRate = newRate;
+        if (this.mediaPlayerRef.el) {
+            this.mediaPlayerRef.el.playbackRate = newRate;
+        }
+        this.showFeedback(`${newRate}x`);
+    };
+
+    /**
+     * Present textual feedback on the media controls panel that fades away after a timeout
+     * @param {*} text
+     */
+    showFeedback(text) {
+        this.state.feedback = { text, id: Date.now() };
+        if (this.feedbackTimeout) {
+            clearTimeout(this.feedbackTimeout);
+        }
+        this.feedbackTimeout = setTimeout(() => {
+            this.state.feedback.text = "";
+        }, 750);
+    }
 
     togglePlay = () => {
         const media = this.mediaPlayerRef.el;

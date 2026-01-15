@@ -8,7 +8,6 @@ export class CallDebriefTimeline extends Component {
     static props = {
         totalDuration: { type: Number },
         transcriptLines: { type: Array, optional: true },
-        media: { type: Object, optional: true },
         onSeek: { type: Function },
         currentTime: { type: Number, optional: true },
     };
@@ -39,14 +38,6 @@ export class CallDebriefTimeline extends Component {
             return "left: 0%;";
         }
         return `left: ${(this.props.currentTime / this.props.totalDuration) * 100}%;`;
-    }
-
-    _stylePositionMediaSegment(media) {
-        if (!this.props.totalDuration || !media) {
-            return `top: 0px; left: 0%; width: 0%;`;
-        }
-        // Since we only have one media starting at 0 and spanning duration
-        return `top: 0px; left: 0%; width: 100%;`;
     }
 
     onDragStart(event) {

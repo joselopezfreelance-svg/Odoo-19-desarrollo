@@ -14,19 +14,6 @@
                     </t>
                 </div>
 
-                <t t-if="props.media">
-                    <div
-                        t-att-class="{
-                            'o-CallDebriefTimeline-line-segment': true,
-                            'o-CallDebriefTimeline-line-segment--video': props.media.type === 'video',
-                            'o-CallDebriefTimeline-line-segment--audio': props.media.type === 'audio',
-                            'o-active-segment': true,
-                        }"
-                        t-on-mousedown.stop=""
-                        t-att-style="_stylePositionMediaSegment(props.media)"
-                    />
-                </t>
-
                 <!-- Playhead (rendered on top of everything) -->
                 <div t-if="props.currentTime !== undefined" class="o-CallDebriefTimeline-playhead" t-ref="playhead"
                      t-att-style="_stylePositionPlayhead()">

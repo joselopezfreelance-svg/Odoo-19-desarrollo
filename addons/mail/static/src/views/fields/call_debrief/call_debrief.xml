@@ -10,11 +10,10 @@
                 <CallDebriefTimeline
                     totalDuration="callDurationSeconds"
                     transcriptLines="state.transcriptLines"
-                    media="state.media"
                     onSeek="setPlaybackTime"
                     currentTime="state.currentTime"
                 />
-                <t t-if="hasPlayableMedia">
+                <t t-if="hasMedia">
                     <CallDebriefMediaControls
                         isPlaying="state.isPlaying"
                         volume="state.volume"
@@ -59,9 +58,6 @@
                                     <pre t-esc="transcript"/>
                                 </div>
                             </t>
-                        </div>
-                        <div t-else="" class="o_empty_help">
-                            <p>No transcript available.</p>
                         </div>
                     </div>
                     <div t-if="state.hasVideo" class="o-CallDebrief-video">
