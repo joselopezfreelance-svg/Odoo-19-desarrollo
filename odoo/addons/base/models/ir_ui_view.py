@@ -2,6 +2,7 @@
 
 import ast
 import collections
+import datetime
 import functools
 import inspect
 import logging
@@ -16,7 +17,7 @@ from markupsafe import Markup
 from contextlib import suppress
 from collections.abc import Sequence
 
-from odoo import api, fields, models, tools
+from odoo import api, fields, models, tools, modules
 from odoo.exceptions import ValidationError, AccessError, UserError, MissingError
 from odoo.fields import Domain
 from odoo.http import request
@@ -662,6 +663,14 @@ actual arch.
             self._check_xml()
 
         return res
+
+    def _write_multi(self, vals_list):
+        if (tools.config['test_enable'] or modules.module.current_test) and self.env.cr._now is not None:
+            self.env.cr._now += datetime.timedelta(seconds=1)
+            for vals in vals_list:
+                vals['write_date'] = self.env.cr.now()
+            self.env.cache._set_field_cache(self, self._fields.get('write_date')).update(dict.fromkeys(self.ids, self.env.cr.now()))
+        return super()._write_multi(vals_list)
 
     def unlink(self):
         # if in uninstall mode and has children views, emulate an ondelete cascade
