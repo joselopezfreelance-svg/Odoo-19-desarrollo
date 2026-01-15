@@ -4,6 +4,11 @@ export class ReceiptHeader extends Component {
     static template = "point_of_sale.ReceiptHeader";
     static props = {
         order: Object,
+        basic_receipt: { type: Boolean, optional: true },
+    };
+
+    static defaultProps = {
+        basic_receipt: false,
     };
 
     get order() {

@@ -3,7 +3,7 @@
     <t t-name="point_of_sale.OrderReceipt">
         <div class="pos-receipt p-2">
             <t t-set="showTaxGroupLabels" t-value="doesAnyOrderlineHaveTaxLabel()"/>
-            <ReceiptHeader order="order" />
+            <ReceiptHeader order="order" basic_receipt="props.basic_receipt"/>
             <div t-if="!order.finalized" class="text-center fs-2 mb-1">Pro forma receipt</div>
             <div class="pt-3"/>
             <OrderDisplay order="order" t-slot-scope="scope" mode="'receipt'">

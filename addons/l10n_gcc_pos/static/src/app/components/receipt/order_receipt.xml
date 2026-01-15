@@ -4,9 +4,7 @@
         <xpath expr="//div[hasclass('pos-receipt-contact')]" position="after">
             <t t-set="show_title" t-value="false"/>
             <t t-set="show_simplified_title" t-value="false"/>
-            <t t-if="order.isGccCountry and show_title">
-                <br/>
-                <br/>
+            <t t-if="order.isGccCountry and show_title and !props.basic_receipt">
                 <div class="pos-receipt-header">
                     <t t-if="!show_simplified_title">
                         <t t-if="order.config_id.l10n_gcc_dual_language_receipt">
