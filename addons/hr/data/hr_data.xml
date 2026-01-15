@@ -92,16 +92,6 @@
             <field name="sequence">1004</field>
         </record>
 
-        <record id="contract_type_full_time" model="hr.contract.type">
-            <field name="name">Full-Time</field>
-            <field name="sequence">1005</field>
-        </record>
-
-        <record id="contract_type_part_time" model="hr.contract.type">
-            <field name="name">Part-Time</field>
-            <field name="sequence">1006</field>
-        </record>
-
         <record id="contract_type_intern" model="hr.contract.type">
             <field name="name">Intern</field>
             <field name="sequence">1007</field>

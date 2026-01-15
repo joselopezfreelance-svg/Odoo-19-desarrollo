@@ -57,7 +57,6 @@ class TestPayrollFieldsAccess(TransactionCase):
         }
         whitelist_field_names = [
             'resource_calendar_id',
-            'employee_type',
             'tz',
             'currency_id',
             'lang',
