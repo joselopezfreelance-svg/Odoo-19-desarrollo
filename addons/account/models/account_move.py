@@ -2449,7 +2449,7 @@ class AccountMove(models.Model):
         field = 'name' if 'like' in operator else 'id'
         journal_groups = self.env['account.journal.group'].search([(field, operator, value)])
         return Domain.OR([
-            Domain('journal_id', 'not in', group.excluded_journal_ids.ids)
+            Domain('journal_id', 'in', group.included_journal_ids.ids)
             & Domain('journal_id.company_id', '=?', group.company_id.id)
             for group in journal_groups
         ])
