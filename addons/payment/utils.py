@@ -2,7 +2,7 @@
 
 from hashlib import sha1
 
-from odoo import fields
+from odoo import api, fields
 from odoo.http import request
 from odoo.tools import consteq, float_round
 from odoo.tools.misc import hmac as hmac_tool
@@ -12,7 +12,7 @@ from odoo.addons.payment.const import CURRENCY_MINOR_UNITS
 
 # Access token management
 
-def generate_access_token(*values):
+def generate_access_token(*values, env=None):
     """ Generate an access token based on the provided values.
 
     The token allows to later verify the validity of a request, based on a given set of values.
@@ -24,8 +24,10 @@ def generate_access_token(*values):
     :return: The generated access token
     :rtype: str
     """
+    env = env or (request and request.env)
+    assert isinstance(env, api.Environment), "Environment required to generate access token."
     token_str = '|'.join(str(val) for val in values)
-    access_token = hmac_tool(request.env(su=True), 'generate_access_token', token_str)
+    access_token = hmac_tool(env(su=True), 'generate_access_token', token_str)
     return access_token
 
 
