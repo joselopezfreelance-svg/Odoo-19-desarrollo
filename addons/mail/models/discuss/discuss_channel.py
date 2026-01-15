@@ -1001,6 +1001,8 @@ class DiscussChannel(models.Model):
 
     def message_post(self, *, message_type="notification", partner_ids=None, **kwargs):
         # sudo: discuss.channel - write to discuss.channel is not accessible for most users
+        if not self.env.user._is_superuser() and message_type != "notification":
+            self._find_or_create_member_for_self()
         self.sudo().last_interest_dt = fields.Datetime.now()
         if "everyone" in kwargs.pop("special_mentions", []):
             partner_ids = list(OrderedSet((partner_ids or []) + self.channel_member_ids.partner_id.ids))

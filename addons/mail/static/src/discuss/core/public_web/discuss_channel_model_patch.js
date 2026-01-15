@@ -51,6 +51,7 @@ const discussChannelPatch = {
         this.lastSubChannelLoaded = fields.One("discuss.channel");
         this.loadSubChannelsDone = false;
         this.subChannelsInSidebar = fields.Many("discuss.channel", {
+            /** @this import("models").DiscussChannel */
             compute() {
                 return this.sub_channel_ids.filter((channel) => channel.isDisplayInSidebar);
             },
@@ -68,6 +69,9 @@ const discussChannelPatch = {
         }
     },
     _computeIsDisplayInSidebar() {
+        if (this.parent_channel_id) {
+            return this.discussAppAsThread || this.self_member_id?.is_pinned;
+        }
         return (
             this.discussAppAsThread ||
             this.self_member_id?.is_pinned ||
