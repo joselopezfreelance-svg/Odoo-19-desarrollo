@@ -280,6 +280,15 @@
                 }
             }
 
+            .fc-col-header-cell:hover {
+                .o_cw_day_number {
+                    color: color-contrast($o-gray-300);
+                    background-color: $o-gray-300;
+                    border-radius: 50%;
+                    aspect-ratio: 1;
+                }
+            }
+
             // Remove dotted borders (half-hours)
             .fc-timegrid-slot-minor {
                 border-top-style: none;
@@ -288,6 +297,7 @@
             // Align labels and timelines
             .fc-timegrid-slot {
                 font-size: .6rem;
+                height: 2em;
 
                 @include media-breakpoint-up(md) {
                     font-size: .75rem;
