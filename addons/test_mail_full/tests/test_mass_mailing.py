@@ -154,3 +154,82 @@ class TestMassMailing(TestMailFullCommon):
         # sent: 15, 2 bl, 3 opt-out, 3 invalid -> 7 remaining
         # ignored: 2 bl + 3 optout + 2 invalid + 1 duplicate; failed: 0
         self.assertMailingStatistics(mailing, expected=16, delivered=7, sent=7, canceled=9, failed=0)
+
+    # tests should be a little more fleshed out as the feature reaches maturity,
+    # for now these are mostly to underline what I think should be tested
+    #
+    # review todelete notes:
+    # eya, thanks for checking my PR :)
+    #
+    # Overall I'm not certain of my approach on this commit.
+    # The goal of it is that any _mailing_enabled model gets to access a Send Email toolbar action redirecting
+    # to either massmail-mode composer or mailing creation, depending on access rights.
+    #
+    # The custom logic allowing for that is trivial enough: on mailing.mailing, action_model_mass_mail()
+    # takes in current user permissions, a model name and a list of IDs to redirect users to either the composer or
+    # the mailing form, with target model and IDs prefilled-in. This model action can then be called by an ir.actions.server
+    # action, which you'd typically bind to a model, for it to appear in the toolbar
+    #
+    # But! Since we don't want to do 11 bridge modules to inject that singular action as a proper XML action for each
+    # of the 13 models I have to support, we need to inject that action somewhere as actions get added to the toolbar.
+    #
+    # While I could inject it in the JS method fetching available actions from the backend (somewhere in view.js),
+    # I do still need to check that the _mailing_enabled attribute is set on that model, and that's information which the
+    # frontend models do not have access to (as far as I'm aware).
+    #
+    # If I'm going to be making a backend call anyways, I might as well put my injection login in the backend, hence the
+    # get_bindings() override (mass_mailing/models/ir_actions.py).
+    # Of course, your bindings need to be actions so they can be properly recognized down the line
+    # by the web framework's action service. So essentially, the key part of that injection is the XMLID of the action
+    # you want executed.
+    #
+    # My first thought was to create a "polymorphic" ir.actions.server action, theoretically able to pass
+    # on any model name and selected IDs set to the model action; unfortunately this seems incompatible with server actions.
+    # Sending records that don't exactly match the expected model of a server action simply makes these records unavailable.
+    #
+    # The option I went with was a client action, which calls the backend and executes the received action.
+    # While it works, it also further splits the fragmented logic of this feature: an ir_actions override,
+    # a XML client action, the matching JS code and a mailing.mailing method.
+    #
+    # This also makes the feature less practical to test than I'd like.
+    #
+    # How to make it better:
+    # - Move the action_model_mass_mail() logic fully to the JS client action?
+    def test_send_mailing_action_presence(self):
+        """
+        Test that _mailing_enabled models have access to the Send Email toolbar action.
+        """
+        send_mail_action = self.env.ref('mass_mailing.action_toolbar_mass_mail')
+        contact_views = self.env['mailing.contact'].get_views([(False, 'form'), (False, 'list')], {'toolbar': True})['views']
+        portal_views = self.env['mail.test.portal'].get_views([(False, 'form'), (False, 'list')], {'toolbar': True})['views']
+
+        contact_list_actions = contact_views['list']['toolbar'].get('action', {})
+        contact_form_actions = contact_views['form']['toolbar'].get('action', {})
+        portal_list_actions = portal_views['list']['toolbar'].get('action', {})
+
+        self.assertTrue(any(a['id'] == send_mail_action.id for a in contact_list_actions),
+            'Action should be present in mailing-enabled models for list and kanban views')
+        self.assertFalse(any(a['id'] == send_mail_action.id for a in contact_form_actions),
+            'Action should not be present for other types of views')
+        self.assertFalse(any(a['id'] == send_mail_action.id for a in portal_list_actions),
+            'Action should not be present for non-mailing-enabled models')
+
+    def test_send_mailing_action_window(self):
+        """ Test that the Send Mailing action functions as expected """
+        recipients = self._create_mailing_test_records(model='mail.test.rating', count=5)
+
+        action_marketing_user = self.env['mailing.mailing'].with_user(self.user_marketing) \
+            .action_model_mass_mail(recipients._name, recipients._ids)
+        action_employee = self.env['mailing.mailing'].with_user(self.user_employee) \
+            .action_model_mass_mail(recipients._name, recipients._ids)
+
+        self.assertEqual(action_marketing_user['type'], 'ir.actions.act_window')
+        self.assertEqual(action_employee['type'], 'ir.actions.act_window')
+
+        self.assertEqual(action_marketing_user['res_model'], 'mailing.mailing',
+            'Marketing user should be directed to a mailing window')
+        self.assertEqual(action_employee['res_model'], 'mail.compose.message',
+            'Unprivileged employee should be directed to the classic composer')
+
+        self.assertTrue(action_marketing_user['context']['default_mailing_domain'],
+            'Marketing user should have a set default mailing domain')
