@@ -36,6 +36,7 @@ function getDefaultValuesFromRecord(data) {
 }
 
 export class CalendarQuickCreateFormController extends CalendarFormController {
+    static template = "calendar.CalendarQuickCreateFormView";
 
     get fullEventContext() {
         return {
@@ -56,6 +57,14 @@ export class CalendarQuickCreateFormController extends CalendarFormController {
                 additionalContext: this.fullEventContext,
             }
         );
+    }
+
+    onKeydown(ev) {
+        // If the focus is on a wysiwyg, the submission is not triggered when the
+        // Enter key is pressed, in order to allow users to start a new line.
+        if (event.key === "Enter" && !ev.target.classList.contains("note-editable")) {
+            this.save();
+        }
     }
 
     /**
