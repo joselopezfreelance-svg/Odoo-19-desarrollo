@@ -320,7 +320,8 @@ class SaleAdvancePaymentInv(models.TransientModel):
         tax_base_line_dicts = [
             line._convert_to_tax_base_line_dict(
                 analytic_distribution=line.analytic_distribution,
-                handle_price_include=False
+                handle_price_include=False,
+                quantity=line.product_uom_qty or line.qty_to_invoice,
             )
             for line in order_lines
         ]
