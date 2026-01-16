@@ -440,13 +440,16 @@ export class BlockTab extends Component {
     async processDroppedSnippet(snippetEl) {
         this.updateDroppedSnippet(snippetEl);
         // Build the snippet.
+        const onSnippetDroppedPromises = [];
         for (const onSnippetDropped of this.env.editor.getResource("on_snippet_dropped_handlers")) {
-            const cancel = await onSnippetDropped({ snippetEl, dragState: this.dragState });
-            // Cancel everything if the resource asked to.
-            if (cancel) {
-                this.cancelDragAndDrop();
-                return;
-            }
+            onSnippetDroppedPromises.push(
+                onSnippetDropped({ snippetEl, dragState: this.dragState })
+            );
+        }
+        const onSnippetDroppedResults = await Promise.all(onSnippetDroppedPromises);
+        if (onSnippetDroppedResults.filter(Boolean).length) {
+            this.cancelDragAndDrop();
+            return;
         }
         this.env.editor.config.updateInvisibleElementsPanel();
         this.shared.disableSnippets.disableUndroppableSnippets();

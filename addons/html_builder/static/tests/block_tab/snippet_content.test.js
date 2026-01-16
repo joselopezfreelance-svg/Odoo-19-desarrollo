@@ -2,11 +2,17 @@ import {
     setupHTMLBuilder,
     getDragHelper,
     waitForEndOfOperation,
+    confirmAddSnippet,
+    addBuilderPlugin,
+    setupHTMLBuilderWithDummySnippet,
 } from "@html_builder/../tests/helpers";
 import { BuilderOptionsPlugin } from "@html_builder/core/builder_options_plugin";
 import { Operation } from "@html_builder/core/operation";
+import { Plugin } from "@html_editor/plugin";
+import { withSequence } from "@html_editor/utils/resource";
 import { describe, expect, test } from "@odoo/hoot";
 import {
+    advanceTime,
     animationFrame,
     click,
     Deferred,
@@ -198,4 +204,31 @@ test("click just after drop is redispatched in next operation", async () => {
     expect.verifySteps(["onClick", "next", "updateContainers"]); // On click redispatched
     await animationFrame();
     expect(".o-snippets-tabs .o-hb-btn.active").toHaveText("Edit");
+});
+
+test("Check that snippet is on the DOM at snippet dropped handlers", async () => {
+    class AddDelayOnDropPlugin extends Plugin {
+        static id = "AddDelayOnDropPlugin";
+        resources = {
+            on_snippet_dropped_handlers: withSequence(20, async ({ snippetEl }) => {
+                await advanceTime(1000);
+                snippetEl.replaceWith(document.createElement("div"));
+            }),
+        };
+    }
+    class CheckSnippetConnectedPlugin extends Plugin {
+        static id = "CheckSnippetConnectedPlugin";
+        resources = {
+            on_snippet_dropped_handlers: withSequence(30, ({ snippetEl }) => {
+                expect.step(snippetEl.isConnected);
+            }),
+        };
+    }
+    addBuilderPlugin(AddDelayOnDropPlugin);
+    addBuilderPlugin(CheckSnippetConnectedPlugin);
+    const { waitSidebarUpdated } = await setupHTMLBuilderWithDummySnippet("");
+    await contains(".o-snippets-menu .o_snippet_thumbnail .o_snippet_thumbnail_area").click();
+    await confirmAddSnippet("s_test");
+    await waitSidebarUpdated();
+    expect.verifySteps([true]);
 });
