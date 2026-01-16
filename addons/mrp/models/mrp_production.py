@@ -2454,7 +2454,8 @@ class MrpProduction(models.Model):
                 'production_order': self,
                 'order_exceptions': order_exceptions,
                 'impacted_object': impacted_object,
-                'cancel': cancel
+                'cancel': cancel,
+                'unlink_action': self.env.context.get('is_unlink_action', False)
             }
             return self.env['ir.qweb']._render('mrp.exception_on_mo', values)
 
