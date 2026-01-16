@@ -5,6 +5,7 @@ import { markup } from "@odoo/owl";
 
 import { _t } from "@web/core/l10n/translation";
 import { rpc } from "@web/core/network/rpc";
+import { memoize } from "@web/core/utils/functions";
 
 export class MailPollModel extends Record {
     static id = "id";
@@ -27,6 +28,10 @@ export class MailPollModel extends Record {
     get createdBySelf() {
         return this.store.self_user?.eq(this.create_uid);
     }
+
+    fetchPollOptionsCached = memoize(() =>
+        this.store.fetchStoreData("/mail/poll/options", { poll_id: this.id })
+    );
 
     get numberOfVotes() {
         return this.option_ids.reduce((sum, option) => sum + option.number_of_votes, 0);

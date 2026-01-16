@@ -1,8 +1,3 @@
-.o-mail-MessageReactionMenu-avatar {
-    width: $o-mail-Avatar-size;
-    height: $o-mail-Avatar-size;
-}
-
 .o-mail-MessageReactionMenu-persona:not(.o-isDeviceSmall) {
     &:not(:hover) button.fa-trash {
         opacity: 0;

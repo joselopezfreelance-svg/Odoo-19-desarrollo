@@ -426,3 +426,8 @@ a.o-discuss-mention {
     color: $o-main-favorite-color;
     filter: drop-shadow(1px 1px 0px #000000b0);
 }
+
+.o-mail-avatar {
+    width: $o-mail-Avatar-size;
+    height: $o-mail-Avatar-size;
+}

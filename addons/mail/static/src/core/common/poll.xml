@@ -23,12 +23,12 @@
                     </label>
                 </div>
                 <div class="d-flex align-items-center mt-2">
-                    <p class="small text-muted m-0">
-                        <t t-esc="voteCountText(props.poll.numberOfVotes)"/>
+                    <div class="small text-muted">
+                        <a href="#" class="text-decoration-underline link-underline link-underline-opacity-0 link-underline-opacity-100-hover" t-on-click="onClickNumberOfVotes" t-esc="voteCountText(props.poll.numberOfVotes)"/>
                         &#8729;
                         <t t-if="props.poll.end_message_id">Poll closed</t>
                         <t t-else="" t-esc="state.remainingTimeText"/>
-                    </p>
+                    </div>
                     <span class="flex-grow-1"/>
                     <t t-if="!props.poll.end_message_id">
                         <t t-if="!props.poll.selfAlreadyVoted">

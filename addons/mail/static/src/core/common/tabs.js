@@ -103,5 +103,17 @@ export class TabHeader extends Component {
 
 export class TabPanel extends Component {
     static template = "mail.TabPanel";
-    static props = ["id", "slots?"];
+    static props = ["id", "slots?", "onBecameVisible?"];
+
+    setup() {
+        super.setup(...arguments);
+        useEffect(
+            (active) => {
+                if (active) {
+                    this.props.onBecameVisible?.();
+                }
+            },
+            () => [this.env.tabsContext.isActive(this.props.id)]
+        );
+    }
 }
