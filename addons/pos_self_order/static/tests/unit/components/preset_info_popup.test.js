@@ -14,7 +14,9 @@ test("validSelection", async () => {
     const order = await getFilledSelfOrder(store);
     const preset = models["pos.preset"].get(10);
     order.preset_id = preset;
-    const comp = await mountWithCleanup(PresetInfoPopup, { props: { callback: () => {} } });
+    const comp = await mountWithCleanup(PresetInfoPopup, {
+        props: { close: () => {}, getPayload: () => {} },
+    });
     // none
     preset.identification = "none";
     expect(Boolean(comp.validSelection)).toBe(true);
