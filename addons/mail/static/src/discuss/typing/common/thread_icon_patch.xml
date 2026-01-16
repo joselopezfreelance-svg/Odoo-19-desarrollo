@@ -11,9 +11,21 @@
         </xpath>
     </t>
     <t t-name="mail.ThreadIcon.typing">
+<<<<<<< 8ec7a36ba614839bd8345bb3050e05eb88e206e6
         <div t-if="channel.hasOtherMembersTyping" class="bg-inherit rounded-pill" style="padding: 1px;">
+||||||| c5a71130809a8edb298589364c23158d748d3984
+        <div t-if="props.thread.channel.hasOtherMembersTyping" class="bg-inherit rounded-pill" style="padding: 1px;">
+=======
+        <div t-if="props.thread.channel.hasOtherMembersTyping" class="rounded-pill" style="padding: 1px;" t-att-class="{ 'bg-300': env.inChatBubble, 'bg-inherit': !env.inChatBubble }"> 
+>>>>>>> 65c0292389cee17f02b4dfd3d9ae99070da8741f
             <div class="bg-success rounded-pill" style="padding: 3px;">
+<<<<<<< 8ec7a36ba614839bd8345bb3050e05eb88e206e6
                 <Typing channel="channel" size="props.size" displayText="false" />
+||||||| c5a71130809a8edb298589364c23158d748d3984
+                <Typing channel="props.thread.channel" size="props.size" displayText="false" />
+=======
+                <Typing channel="props.thread.channel" size="['sm', 'smaller'].includes(props.size) ? 'sm' : 'md'" displayText="false" />
+>>>>>>> 65c0292389cee17f02b4dfd3d9ae99070da8741f
             </div>
         </div>
     </t>
