@@ -3,7 +3,7 @@
 
     <t t-name="point_of_sale.PaymentScreen">
         <t t-if="ui.isSmall">
-            <div class="payment-screen screen d-flex flex-column h-100 p-2 overflow-hidden gap-2">
+            <div class="payment-screen screen d-flex flex-column h-100 p-2 overflow-hidden gap-2 fs-1">
                 <t t-call="point_of_sale.PaymentScreenDue" />
                 <div class="d-flex flex-grow-1 flex-column overflow-y-auto gap-1">
                     <t t-call="point_of_sale.PaymentScreenMethods" />
