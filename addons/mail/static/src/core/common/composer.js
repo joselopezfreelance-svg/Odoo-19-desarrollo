@@ -619,6 +619,7 @@ export class Composer extends Component {
             this.props.composer.emailAddSignature ? signature : ""
         );
         const context = {
+            dialog_size: "fs",
             default_attachment_ids: attachmentIds,
             default_body,
             default_email_add_signature: false,
