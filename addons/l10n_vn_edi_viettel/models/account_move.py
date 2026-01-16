@@ -696,7 +696,7 @@ class AccountMove(models.Model):
             sign = 1 if self.move_type == 'out_invoice' else -1
             item_information = {
                 'itemCode': line.product_id.code or '',
-                'itemName': line.name,
+                'itemName': line.name.replace('\n', ' '),
                 'unitName': line.product_uom_id.name or 'Units',
                 'unitPrice': line.price_unit * sign,
                 'quantity': line.quantity,
