@@ -185,7 +185,7 @@ class FloatConverter(models.AbstractModel):
         if 'decimal_precision' in options:
             precision = self.env['decimal.precision'].precision_get(options['decimal_precision'])
         else:
-            precision = options['precision']
+            precision = options.get('precision')
 
         if precision is None:
             fmt = '%f'
@@ -193,13 +193,21 @@ class FloatConverter(models.AbstractModel):
             value = float_utils.float_round(value, precision_digits=precision)
             fmt = '%.{precision}f'.format(precision=precision)
 
+        if min_precision := options.get('min_precision'):
+            _int_part, dec_part = str(float(value)).split('.')
+            digits_count = len(dec_part)
+            if digits_count < min_precision:
+                fmt = f'%.{min_precision}f'
+            elif precision and digits_count < precision:
+                fmt = f'%.{digits_count}f'
+
         formatted = self.user_lang().format(fmt, value, grouping=True).replace(r'-', '-\N{ZERO WIDTH NO-BREAK SPACE}')
 
         # %f does not strip trailing zeroes. %g does but its precision causes
         # it to switch to scientific notation starting at a million *and* to
         # strip decimals. So use %f and if no precision was specified manually
         # strip trailing 0.
-        if precision is None:
+        if fmt == '%f':
             formatted = re.sub(r'(?:(0|\d+?)0+)$', r'\1', formatted)
 
         return formatted
@@ -209,6 +217,9 @@ class FloatConverter(models.AbstractModel):
         if 'precision' not in options and 'decimal_precision' not in options:
             _, precision = record._fields[field_name].get_digits(record.env) or (None, None)
             options = dict(options, precision=precision)
+        if 'min_precision' not in options:
+            min_precision = record._fields[field_name].get_min_display_digits(record.env)
+            options = dict(options, min_precision=min_precision)
         return super(FloatConverter, self).record_to_html(record, field_name, options)
 
 
