@@ -6,6 +6,7 @@ from werkzeug.exceptions import BadRequest
 
 from odoo import http
 from odoo.http import request
+from odoo.addons.google_calendar.utils.google_calendar import GoogleCalendarService
 
 
 class GoogleAuth(http.Controller):
@@ -31,6 +32,9 @@ class GoogleAuth(http.Controller):
                 request.env.user[service_field]._set_google_auth_tokens(access_token, refresh_token, ttl)
             else:
                 raise Warning('No callback field for service <%s>' % service)
+
+            request.env.user.restart_google_synchronization(reset_records=False)
+            GoogleCalendarService(self.env['google.service']).set_google_email(token=access_token)
             return request.redirect(url_return)
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))

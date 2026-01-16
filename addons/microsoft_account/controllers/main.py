@@ -5,6 +5,7 @@ import json
 from werkzeug.exceptions import BadRequest
 
 from odoo import http
+from odoo.addons.microsoft_calendar.utils.microsoft_calendar import MicrosoftCalendarService
 from odoo.http import request
 
 
@@ -27,6 +28,8 @@ class MicrosoftAuth(http.Controller):
                 redirect_uri=f'{base_url}/microsoft_account/authentication'
             )
             request.env.user._set_microsoft_auth_tokens(access_token, refresh_token, ttl)
+            request.env.user.restart_microsoft_synchronization(reset_records=False)
+            MicrosoftCalendarService(self.env["microsoft.service"]).set_outlook_email(token=access_token)
             return request.redirect(url_return)
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
