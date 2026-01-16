@@ -193,10 +193,7 @@ export class RelationalModel extends Model {
      * @override
      * @type {Model["load"]}
      */
-    async load(params = { noCache: true }) {
-        // If we don't have params, that means that we want to reload.
-        // The reloads, shouldn't use the cache information but do a real RPC
-        // Note that, this will update the cache with the latests information.
+    async load(params = {}) {
         if (this.orm.isSample && this.initialSampleGroups?.length) {
             this.orm.setGroups(this.initialSampleGroups);
         }
@@ -212,7 +209,7 @@ export class RelationalModel extends Model {
         }
         this.hooks.onWillLoadRoot(config);
         const { promise, resolve } = Promise.withResolvers();
-        const cache = this._getCacheParams(config, promise, { noCache: params.noCache });
+        const cache = this._getCacheParams(config, promise);
         const data = await this.keepLast.add(this._loadData(config, cache));
         this.root = this._createRoot(config, data);
         resolve({ root: this.root, loadId: config.loadId });
@@ -288,11 +285,17 @@ export class RelationalModel extends Model {
         return new this.constructor.DynamicRecordList(this, config, data);
     }
 
-    _getCacheParams(config, rootLoadProm, { noCache } = {}) {
+    _getCacheParams(config, rootLoadProm) {
         if (!this.withCache) {
             return;
         }
-        const firstLoad = !this.isReady; // if the model isn't ready yet, it's the first load
+        const firstLoad = !this.isReady;
+        // Do not use a cached result if we're online and this isn't the first load of the model,
+        // except if we're loading another record (form view) or creating a new record (onchange).
+        const noCache =
+            !this.offline.offline &&
+            !firstLoad &&
+            (!config.isMonoRecord || (this.root.config.resId === config.resId && config.resId));
         return {
             type: "disk",
             update: "always",
