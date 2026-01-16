@@ -13,7 +13,7 @@
                         type="object"
                         name="action_start_onboarding"
                         class="btn-primary"
-                        invisible="code != 'razorpay' or razorpay_account_id"
+                        invisible="not oauth_supported or razorpay_account_id"
                     />
                     <button
                         string="Disconnect"
@@ -21,7 +21,7 @@
                         name="action_reset_credentials"
                         class="btn-secondary"
                         confirm="Are you sure you want to disconnect?"
-                        invisible="not razorpay_account_id"
+                        invisible="not oauth_supported or not razorpay_account_id"
                         readonly="True"
                     /> 
                 </header>
