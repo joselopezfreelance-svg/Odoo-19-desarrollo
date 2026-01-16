@@ -128,6 +128,7 @@ export class PosData extends Reactive {
         await this.indexedDB.reset();
     }
 
+<<<<<<< 4490242c2999f9324038b3acbe5a235e75e1854c:addons/point_of_sale/static/src/app/services/data_service.js
     async initIndexedDB(relations) {
         // This method initializes indexedDB with all models loaded into the PoS. The default key is ID.
         // But some models have another key configured in data_service_options.js. These models are
@@ -142,6 +143,143 @@ export class PosData extends Reactive {
 
         return new Promise((resolve) => {
             this.indexedDB = new IndexedDB(this.databaseName, INDEXED_DB_VERSION, models, resolve);
+||||||| a03fb90069c5a51340c81626cc90dbea22ca45bb:addons/point_of_sale/static/src/app/models/data_service.js
+    syncDataWithIndexedDB(records) {
+        // Will separate records to remove from indexedDB and records to add
+        const dataSorter = (records, isFinalized, key) =>
+            records.reduce(
+                (acc, record) => {
+                    const finalizedState = isFinalized(record);
+
+                    if (finalizedState === undefined || finalizedState === true) {
+                        if (record[key]) {
+                            acc.remove.push(record[key]);
+                        }
+                    } else {
+                        acc.put.push(dataFormatter(record));
+                    }
+
+                    return acc;
+                },
+                { put: [], remove: [] }
+            );
+
+        // This methods will add uiState to the serialized object
+        const dataFormatter = (record) => {
+            const serializedData = record.serialize();
+            const uiState = typeof record.uiState === "object" ? record.serializeState() : "{}";
+            return { ...serializedData, JSONuiState: JSON.stringify(uiState), id: record.id };
+        };
+
+        const dataToDelete = {};
+
+        for (const [model, params] of Object.entries(this.opts.databaseTable)) {
+            const modelRecords = Array.from(records[model].values());
+
+            if (!modelRecords.length) {
+                continue;
+            }
+
+            const data = dataSorter(modelRecords, params.condition, params.key);
+            this.indexedDB.create(model, data.put);
+            dataToDelete[model] = data.remove;
+        }
+
+        this.indexedDB.readAll(Object.keys(this.opts.databaseTable)).then((data) => {
+            if (!data) {
+                return;
+            }
+
+            for (const [model, records] of Object.entries(data)) {
+                const key = this.opts.databaseTable[model].key;
+                let keysToDelete = [];
+
+                if (dataToDelete[model]) {
+                    const keysInIndexedDB = new Set(records.map((record) => record[key]));
+                    keysToDelete = dataToDelete[model].filter((key) => keysInIndexedDB.has(key));
+                }
+                for (const record of records) {
+                    const localRecord = this.models[model].get(record.id);
+                    if (!localRecord) {
+                        keysToDelete.push(record[key]);
+                    }
+                }
+
+                if (keysToDelete.length) {
+                    this.indexedDB.delete(model, keysToDelete);
+                }
+            }
+=======
+    syncDataWithIndexedDB(records) {
+        // This methods will add uiState to the serialized object
+        const dataFormatter = (record) => {
+            const serializedData = record.serialize();
+            const uiState = typeof record.uiState === "object" ? record.serializeState() : "{}";
+            return { ...serializedData, JSONuiState: JSON.stringify(uiState), id: record.id };
+        };
+
+        const dataToKeep = {};
+        let orderlinesToKeep = [];
+
+        const tableEntries = Object.entries(this.opts.databaseTable);
+
+        // Pass 1: Process models that HAVE a condition
+        for (const [model, params] of tableEntries) {
+            if (!params.getRecordsBasedOnLines) {
+                const modelRecords = Array.from(records[model]?.values() || []);
+                const recordsToPut = modelRecords.filter((record) => !params.condition(record));
+
+                if (model === "pos.order.line") {
+                    orderlinesToKeep = recordsToPut;
+                }
+
+                if (recordsToPut.length) {
+                    this.indexedDB.create(model, recordsToPut.map(dataFormatter));
+                    dataToKeep[model] = recordsToPut.map((r) => r[params.key]);
+                }
+            }
+        }
+
+        // Pass 2: Process models that depend on orderlines
+        for (const [model, params] of tableEntries) {
+            if (params.getRecordsBasedOnLines) {
+                const recordsToPut = params.getRecordsBasedOnLines(orderlinesToKeep);
+
+                if (recordsToPut?.length) {
+                    const uniqueRecords = [
+                        ...new Map(recordsToPut.map((r) => [r[params.key], r])).values(),
+                    ];
+
+                    this.indexedDB.create(model, uniqueRecords.map(dataFormatter));
+                    dataToKeep[model] = uniqueRecords.map((r) => r[params.key]);
+                }
+            }
+        }
+
+        this.indexedDB.readAll(Object.keys(this.opts.databaseTable)).then((data) => {
+            if (!data) {
+                return;
+            }
+
+            for (const [model, records] of Object.entries(data)) {
+                const key = this.opts.databaseTable[model].key;
+                const keysToDelete = [];
+
+                for (const record of records) {
+                    const localRecord = this.models[model].get(record.id);
+                    if (!localRecord) {
+                        keysToDelete.push(record[key]);
+                    }
+                    if (!dataToKeep[model] || !dataToKeep[model].includes(record[key])) {
+                        keysToDelete.push(record[key]);
+                    }
+                }
+
+                if (keysToDelete.length) {
+                    this.indexedDB.delete(model, keysToDelete);
+                }
+            }
+>>>>>>> 039f19b8aafa389509296a763947b579e4c07bc5:addons/point_of_sale/static/src/app/models/data_service.js
         });
     }
 
