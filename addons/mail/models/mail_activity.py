@@ -186,8 +186,14 @@ class MailActivity(models.Model):
         if self.activity_type_id:
             if self.activity_type_id.summary:
                 self.summary = self.activity_type_id.summary
-            self.date_deadline = self.activity_type_id._get_date_deadline()
-            self.user_id = self.activity_type_id.default_user_id or self.env.user
+            elif not self.summary:
+                self.summary = self.activity_type_id.name
+            if self.activity_type_id.delay_count:
+                self.date_deadline = self.activity_type_id._get_date_deadline()
+            if self.activity_type_id.default_user_id:
+                self.user_id = self.activity_type_id.default_user_id
+            elif not self.user_id:
+                self.user_id = self.env.user
             if self.activity_type_id.default_note:
                 self.note = self.activity_type_id.default_note
 
