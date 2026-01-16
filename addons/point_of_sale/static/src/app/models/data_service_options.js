@@ -32,7 +32,6 @@ export class DataServiceOptions {
             "pos.order",
             "pos.order.line",
             "pos.payment",
-            "pos.pack.operation.lot",
             "product.attribute.custom.value",
         ];
     }
@@ -83,7 +82,6 @@ export class DataServiceOptions {
             "pos.order.line",
             "pos.payment",
             "product.attribute.custom.value",
-            "pos.pack.operation.lot",
         ];
     }
 

@@ -1,12 +1,9 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-
-from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
-from odoo.tools import float_is_zero
-
 from itertools import groupby
 from collections import defaultdict
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError, ValidationError
 
 
 class StockPicking(models.Model):
@@ -25,7 +22,6 @@ class StockPicking(models.Model):
             'location_dest_id': location_dest_id,
             'state': 'draft',
         }
-
 
     @api.model
     def _create_picking_from_pos_order_lines(self, location_dest_id, lines, picking_type, partner=False):
@@ -110,13 +106,12 @@ class StockPicking(models.Model):
             returned_lines_picking = lines[0].order_id.refunded_order_id.picking_ids
             returnable_qty_by_product = {}
             for move_line in returned_lines_picking.move_line_ids:
-                returnable_qty_by_product[(move_line.product_id.id, move_line.owner_id.id or 0)] = move_line.quantity
+                returnable_qty_by_product[(move_line.product_id.id, move_line.owner_id.id or 0)] = move_line.quantity  # noqa: RUF031
             for move in self.move_line_ids:
-                for keys in returnable_qty_by_product:
+                for keys in returnable_qty_by_product:  # noqa: PLC0206
                     if move.product_id.id == keys[0] and keys[1] and returnable_qty_by_product[keys] > 0:
                         move.write({'owner_id': keys[1]})
                         returnable_qty_by_product[keys] -= move.quantity
-
 
     def _send_confirmation_email(self):
         # Avoid sending Mail/SMS for POS deliveries
@@ -142,7 +137,7 @@ class StockPickingType(models.Model):
                 continue
             pos_config = self.env['pos.config'].sudo().search([('picking_type_id', '=', picking_type.id)], limit=1)
             if pos_config:
-                raise ValidationError(_("You cannot archive '%(picking_type)s' as it is used by POS configuration '%(config)s'.", picking_type=picking_type.name, config=pos_config.name))
+                raise ValidationError(self.env._("You cannot archive '%(picking_type)s' as it is used by POS configuration '%(config)s'.", picking_type=picking_type.name, config=pos_config.name))
 
     @api.model
     def _load_pos_data_domain(self, data, config):
@@ -165,7 +160,7 @@ class StockMove(models.Model):
         return vals
 
     def _key_assign_picking(self):
-        keys = super(StockMove, self)._key_assign_picking()
+        keys = super(StockMove, self)._key_assign_picking()  # noqa: UP008
         return keys + (self.reference_ids.pos_order_ids,)
 
     @api.model
@@ -196,7 +191,7 @@ class StockMove(models.Model):
                 ('product_id', 'in', lines.product_id.ids),
                 ('name', 'in', lots.mapped('lot_name')),
             ])
-            #The previous search may return (product_id.id, lot_name) combinations that have no matching in lines.pack_lot_ids.
+            # The previous search may return (product_id.id, lot_name) combinations that have no matching in lines.pack_lot_ids.
             for lot in existing_lots:
                 if (lot.product_id.id, lot.name) in lots_data:
                     valid_lots |= lot
@@ -231,13 +226,13 @@ class StockMove(models.Model):
 
         if uoms_with_issues:
             error_message_lines = [
-                _("Conversion Error: The following unit of measure conversions result in a zero quantity due to rounding:")
+                self.env._("Conversion Error: The following unit of measure conversions result in a zero quantity due to rounding:")
             ]
             for uom_from, uom_to in uoms_with_issues:
-                error_message_lines.append(_(' - From "%(uom_from)s" to "%(uom_to)s"', uom_from=uom_from, uom_to=uom_to))
+                error_message_lines.append(self.env._(' - From "%(uom_from)s" to "%(uom_to)s"', uom_from=uom_from, uom_to=uom_to))
 
             error_message_lines.append(
-                _("\nThis issue occurs because the quantity becomes zero after rounding during the conversion. "
+                self.env._("\nThis issue occurs because the quantity becomes zero after rounding during the conversion. "
                 "To fix this, adjust the conversion factors or rounding method to ensure that even the smallest quantity in the original unit "
                 "does not round down to zero in the target unit.")
             )

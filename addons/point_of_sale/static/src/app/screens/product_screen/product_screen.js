@@ -101,7 +101,6 @@ export class ProductScreen extends Component {
             price: this._barcodeProductAction,
             client: this._barcodePartnerAction,
             discount: this._barcodeDiscountAction,
-            gs1: this._barcodeGS1Action,
         });
 
         this.numberBuffer.use({
@@ -279,37 +278,6 @@ export class ProductScreen extends Component {
         if (last_orderline) {
             this.pos.setDiscountFromUI(last_orderline, code.value);
         }
-    }
-    /**
-     * Add a product to the current order using the product identifier and lot number from parsed results.
-     * This function retrieves the product identifier and lot number from the `parsed_results` parameter.
-     * It then uses these values to retrieve the product and add it to the current order.
-     */
-    async _barcodeGS1Action(parsed_results) {
-        const productBarcode = parsed_results.find((element) => element.type === "product");
-        const lotBarcode = parsed_results.find((element) => element.type === "lot");
-        const qty = parsed_results.find((element) => element.type === "quantity");
-        const product = await this._getProductByBarcode(productBarcode);
-
-        if (!product) {
-            this.barcodeReader.showNotFoundNotification(
-                parsed_results.find((element) => element.type === "product")
-            );
-            return;
-        }
-        const vals = { product_id: product, product_tmpl_id: product.product_tmpl_id };
-        if (
-            qty &&
-            product.uom_id &&
-            qty.rule?.associated_uom_id &&
-            product.uom_id.id == qty.rule.associated_uom_id[0]
-        ) {
-            vals.qty = qty.value;
-        }
-
-        await this.pos.addLineToCurrentOrder(vals, { code: lotBarcode });
-        this.numberBuffer.reset();
-        this.showOptionalProductPopupIfNeeded(product);
     }
     displayAllControlPopup() {
         this.dialog.add(ControlButtonsPopup);
