@@ -216,7 +216,8 @@ class CalendarEvent(models.Model):
     alarm_ids = fields.Many2many(
         'calendar.alarm', 'calendar_alarm_calendar_event_rel',
         string='Reminders', ondelete="restrict",
-        help="Notifications sent to all attendees to remind of the meeting.")
+        help="Notifications sent to all attendees to remind of the meeting.",
+        compute='_compute_alarm_ids', store=True, readonly=False)
     # RECURRENCE FIELD
     recurrency = fields.Boolean(compute='_compute_recurrency', readonly=False, store=True)
     recurrence_id = fields.Many2one(
@@ -273,6 +274,11 @@ class CalendarEvent(models.Model):
     tentative_count = fields.Integer(compute='_compute_attendees_count')
     awaiting_count = fields.Integer(compute="_compute_attendees_count")
     user_can_edit = fields.Boolean(compute='_compute_user_can_edit')
+
+    def _compute_alarm_ids(self):
+        for event in self:
+            if not event.alarm_ids:
+                event.alarm_ids = self.env.ref("calendar.alarm_notif_1")
 
     @api.depends("attendee_ids")
     def _compute_should_show_status(self):
