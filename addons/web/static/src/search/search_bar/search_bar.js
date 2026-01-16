@@ -490,6 +490,12 @@ export class SearchBar extends Component {
                 return [];
             },
             hotkeys: {
+                tab: {
+                    isAvailable: ({ target }) => isFacet(target),
+                },
+                "shift+tab": {
+                    isAvailable: ({ target }) => target === this.inputRef.el,
+                },
                 enter: {
                     isAvailable: () => !this.inputDropdownState.isOpen,
                     callback: () => this.env.searchModel.search() /** @todo keep this thing ?*/,
