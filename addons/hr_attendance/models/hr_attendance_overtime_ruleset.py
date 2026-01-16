@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import models, fields
+from odoo import models, fields, api
 
 
 class HrAttendanceOvertimeRuleset(models.Model):
@@ -45,6 +45,13 @@ class HrAttendanceOvertimeRuleset(models.Model):
             ('employee_id', '!=', False),
         ]
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get("name", False):
+                vals['name'] = self.env._("Unnamed Ruleset")
+        return super().create(vals_list)
+
     def _compute_rules_count(self):
         for ruleset in self:
             ruleset.rules_count = len(ruleset.rule_ids)
@@ -78,3 +85,17 @@ class HrAttendanceOvertimeRuleset(models.Model):
         action['domain'] = self._get_current_versions_domain()
         action['context'] = {'default_ruleset_id': self.id}
         return action
+
+    def action_create_overtime_rule(self):
+        return {
+            'name': self.env._('Create Rule'),
+            'type': 'ir.actions.act_window',
+            'res_model': 'hr.attendance.overtime.rule',
+            'view_mode': 'form',
+            'views': [[False, 'form']],
+            'view_id': self.env.ref('hr_attendance.hr_attendance_overtime_rule_view_form').id,
+            'target': 'new',
+            'context': dict(
+                self.env.context,
+            ),
+        }
