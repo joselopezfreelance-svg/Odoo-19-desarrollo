@@ -995,11 +995,15 @@ class IrQweb(models.AbstractModel):
         tools.ormcache('ref', 'tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys())', cache='templates'),
     )
     def _generate_code_cached(self, ref: int):
-        IrUiView = self.env['ir.ui.view'].sudo()
-        parented_views_key = IrUiView.browse(ref)._get_combined_archs_parented_views()
+        # The method preloads templates to put information into the transaction
+        # cache in addition to the brush records. It also loads  in batch the
+        # template from directives (like: t-call and t-snippet).
+        self._get_template(ref)
 
+        parented_views_key = self.env['ir.ui.view'].browse(ref)._get_combined_archs_root_ids_write_date()
         context_key = tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys())
         memo_key = ref, parented_views_key, context_key
+
         return self._generate_code_cached_memo(ref, memo_key=memo_key)
 
     @tools.conditional(

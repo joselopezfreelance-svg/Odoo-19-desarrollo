@@ -1055,22 +1055,21 @@ actual arch.
         self.ensure_one()
         return self._get_combined_archs()[0]
 
-    def _get_combined_archs_parented_views(self):
+    def _get_combined_archs_root_ids_write_date(self):
         """ Return the arch of ``self`` (as an etree) combined with its inherited views. """
         root_ids = []
         parented = []
-        for root in self:
-            root_id, view_ids = root.__get_combined_archs_parented_views(views=self)
+        for view in self:
+            root_id, view_ids = view._get_combined_archs_root_id_write_date(views=self)
             root_ids.append(root_id)
             parented.append(view_ids)
         return tuple(root_ids), tuple(parented)
 
     @tools.ormcache('self.id', cache='templates')
-    def __get_combined_archs_parented_views(self, views=None, value=None):
+    def _get_combined_archs_root_id_write_date(self, views=None, value=None):
         """ Return the arch of ``self`` (as an etree) combined with its inherited views. """
         if value is not None:
             return value
-
         for view in views:
             root = view
             view_ids = []
@@ -1079,12 +1078,12 @@ actual arch.
                 if not root.inherit_id:
                     break
                 root = root.inherit_id
-            view.__get_combined_archs_parented_views(value=(root.id, tuple(view_ids)))  # orm cache insersion
+            view._get_combined_archs_root_id_write_date(value=(root.id, tuple(view_ids)))  # orm cache insersion
 
-        return self.__get_combined_archs_parented_views()
+        return self._get_combined_archs_root_id_write_date()
 
     def _get_combined_archs(self):
-        root_ids, parented_views = self._get_combined_archs_parented_views()
+        root_ids, parented_views = self._get_combined_archs_root_ids_write_date()
         roots = self.browse(root_ids)
         parented = [[info[0] for info in parented] for parented in parented_views]
 
@@ -1180,6 +1179,10 @@ actual arch.
                 error = info['error']
             else:
                 error = SyntaxError('Error compiling template')
+
+        if view:
+            view._get_combined_archs_root_ids_write_date()  # fill cached memo key
+
         info = {
             f: view[f] if view else None
             for f in self._get_cached_template_prefetched_keys()}
