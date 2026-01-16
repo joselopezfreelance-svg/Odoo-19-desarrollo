@@ -14,8 +14,9 @@
                     <!-- Product Details -->
                     <div class="d-flex flex-column align-items-left">
                         <div class="d-flex align-items-center flex-grow-1">
-                            <img t-att-src="optional_product.product_tmpl_id.getImageUrl()" alt="Product Image"
-                                class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;"/>
+                            <img t-if="pos.config.show_product_images and optional_product.product_tmpl_id.getImageUrl()"
+                                t-att-src="optional_product.product_tmpl_id.getImageUrl()" alt="Product Image"
+                                class="product-img rounded me-3" style="width: 60px; height: 60px; object-fit: cover;"/>
                             <div>
                                 <h5 class="product-name mb-1">
                                     <t t-out="optional_product.product_tmpl_id.display_name"/>
@@ -28,7 +29,7 @@
                     </div>
 
                     <!-- Add to Cart Buttons -->
-                    <div class="cart-buttons btn-group d-flex align-items-center" role="group">
+                    <div class="cart-buttons btn-group d-flex align-items-center ms-2 flex-shrink-0" role="group">
                         <t t-if="!optional_product.qty">
                             <button
                                 type="button"
