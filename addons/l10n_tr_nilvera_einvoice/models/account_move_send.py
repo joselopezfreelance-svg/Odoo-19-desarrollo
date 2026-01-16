@@ -48,6 +48,9 @@ class AccountMoveSend(models.AbstractModel):
                 and re.match(r'^[A-Za-z0-9]{3}[^A-Za-z0-9]?$', parts['prefix1'])
             )
 
+        def _has_unlinked_dispatches(move):
+            return move.line_ids.sale_line_ids.order_id.picking_ids and not move.l10n_tr_nilvera_edispatch_ids
+
         alerts = super()._get_alerts(moves, moves_data)
 
         # Filter for moves that have 'tr_nilvera' in their EDI data
@@ -150,6 +153,21 @@ class AccountMoveSend(models.AbstractModel):
                 'action': non_eligible_tr_products._get_records_action(
                     name=self.env._("Check Products"),
                 ),
+            }
+
+        # If the invoice is linked to an SO and that SO has e-Dispatch orders, it is required to select the
+        # dispatches before sending to Nilvera.
+        if tr_nilvera_moves._fields.get('l10n_tr_nilvera_edispatch_ids') and (
+            moves_with_unlinked_dispatches := tr_nilvera_moves.filtered(_has_unlinked_dispatches)
+        ):
+            alerts['tr_moves_with_unlinked_dispatches'] = {
+                'level': 'danger',
+                'message': _(
+                    "Please ensure the e-Dispatch Order field has all related orders "
+                    "before sending the invoice to Nilvera.",
+                ),
+                'action_text': _("View Invoice(s)"),
+                'action': moves_with_unlinked_dispatches._get_records_action(name=_("Check data on Invoice(s)")),
             }
 
         return alerts
