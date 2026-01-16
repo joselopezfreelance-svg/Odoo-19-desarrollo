@@ -2,7 +2,7 @@
 <template id="s_three_columns" name="Columns">
     <section class="s_three_columns o_mail_snippet_general o_cc o_cc2 pt32 pb32" data-vxml="001">
         <div class="container">
-            <div class="row d-flex align-items-stretch">
+            <div class="row">
                 <div class="col-md-4 o_mail_no_colorpicker pt16 pb16 col-12">
                     <div class="card text-bg-white h-100">
                         <div class="o_not_editable">
@@ -67,7 +67,7 @@
                 <div class="col-md-12 s_media_list_item pt16 pb16 col-12" data-name="Media item">
                     <div class="row s_col_no_resize o_mail_no_colorpicker g-0 align-items-center o_colored_level o_cc o_cc1">
                         <div class="col-md-4 align-self-stretch s_media_list_img_wrapper o_not_editable col-12">
-                            <img src="/web/image/mass_mailing.s_media_list_default_image_1" class="s_media_list_img o_editable_media h-100 w-100" alt=""/>
+                            <img src="/web/image/mass_mailing.s_media_list_default_image_1" class="s_media_list_img img-fluid o_editable_media" alt=""/>
                         </div>
                         <div class="col-md-8 s_media_list_body ps-md-4 col-12">
                             <h2>Media heading</h2>
@@ -79,7 +79,7 @@
                 <div class="col-md-12 s_media_list_item pt16 pb16" data-name="Media item">
                     <div class="row s_col_no_resize o_mail_no_colorpicker g-0 align-items-center o_colored_level o_cc o_cc1">
                         <div class="col-md-4 align-self-stretch s_media_list_img_wrapper o_not_editable  col-12">
-                            <img src="/web/image/mass_mailing.s_media_list_default_image_2" class="s_media_list_img o_editable_media h-100 w-100" alt=""/>
+                            <img src="/web/image/mass_mailing.s_media_list_default_image_2" class="s_media_list_img o_editable_media img-fluid" alt=""/>
                         </div>
                         <div class="col-md-8 s_media_list_body ps-md-4 col-12">
                             <h2>Event heading</h2>
@@ -90,7 +90,7 @@
                 <div class="col-md-12 s_media_list_item pt16 pb16" data-name="Media item">
                     <div class="row s_col_no_resize o_mail_no_colorpicker g-0 align-items-center o_colored_level o_cc o_cc1">
                         <div class="col-md-4 align-self-stretch s_media_list_img_wrapper o_not_editable">
-                            <img src="/web/image/mass_mailing.s_media_list_default_image_3" class="s_media_list_img o_editable_media h-100 w-100" alt=""/>
+                            <img src="/web/image/mass_mailing.s_media_list_default_image_3" class="s_media_list_img o_editable_media img-fluid" alt=""/>
                         </div>
                         <div class="col-md-8 s_media_list_body ps-md-4 col-12">
                             <h2>Post heading</h2>
@@ -121,7 +121,7 @@
                                     />
                             </div>
                         </div>
-                        <div class="col-10 col-md-9 d-flex flex-column pe-0">
+                        <div class="col-10 col-md-9 pe-0">
                             <h6>Easy returns</h6>
                             <p class="mb-0">
                                 <span class="o_small-fs"><font style="color: rgb(99, 99, 99);">Free 30-day returns with quick refunds or easy exchanges and no stress.</font></span>
@@ -142,7 +142,7 @@
                                     />
                             </div>
                         </div>
-                        <div class="col-10 col-md-9 d-flex flex-column pe-0">
+                        <div class="col-10 col-md-9 pe-0">
                             <h6>Free shipping</h6>
                             <p class="mb-0">
                                 <span class="o_small-fs"><font style="color: rgb(99, 99, 99);">Enjoy fast, free shipping on all orders, no minimum, no hidden fees.</font></span>
@@ -163,7 +163,7 @@
                                     />
                             </div>
                         </div>
-                        <div class="col-10 col-md-9 d-flex flex-column pe-0">
+                        <div class="col-10 col-md-9 pe-0">
                             <h6>Secure payment</h6>
                             <p class="mb-0">
                                 <span class="o_small-fs"><font style="color: rgb(99, 99, 99);">Your information is protected with encrypted checkout and trusted payment methods.</font></span>
@@ -244,7 +244,9 @@
 <template id="s_product_list" name="Items">
     <section class="s_mail_product_list o_mail_snippet_general" data-vxml="001">
         <div class="container pt16">
-            <h2><span class="h3-fs">Our finest selection</span></h2>
+            <div class="ps-3">
+                <h2><span class="h3-fs">Our finest selection</span></h2>
+            </div>
             <div class="row">
                 <div class="col-md-4 o_cc pt16 pb16 col-12">
                     <div class="o_not_editable mb-3">

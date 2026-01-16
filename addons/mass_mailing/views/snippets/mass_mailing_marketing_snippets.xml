@@ -4,7 +4,7 @@
         <div class="container">
             <div class="row gap-4 gap-md-0">
                 <div class="col-12 col-md-6" data-name="Plan">
-                    <div class="card o_cc o_cc1 h-100 my-0">
+                    <div class="card h-100 my-0">
                         <div class="card-body">
                             <h5 class="card-title">Beginner</h5>
                             <div class="my-2">
@@ -30,7 +30,7 @@
                     </div>
                 </div>
                 <div class="col-12 col-md-6" data-name="Plan">
-                    <div class="card o_cc o_cc1 h-100 my-0">
+                    <div class="card h-100 my-0">
                         <div class="card-body">
                             <h5 class="card-title">Professional</h5>
                             <div class="my-2">
