@@ -73,7 +73,9 @@ class CalendarEvent(models.Model):
     _name = 'calendar.event'
     _description = "Calendar Event"
     _order = "start desc"
-    _inherit = ["mail.thread"]
+    _inherit = ["mail.thread",
+                'mail.activity.mixin',
+                ]
     _mail_post_access = 'read'
     _systray_view = 'calendar'
 
