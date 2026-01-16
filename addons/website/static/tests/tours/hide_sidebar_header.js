@@ -1,6 +1,10 @@
 import { stepUtils } from "@web_tour/tour_service/tour_utils";
 import { clickOnSave, goToTheme, registerWebsitePreviewTour } from "@website/js/tours/tour_utils";
+import { patchWithCleanup } from "@web/../tests/helpers/utils";
+import { onMounted } from "@odoo/owl";
+import { registry } from "@web/core/registry";
 
+let waitForBuilderMounted;
 registerWebsitePreviewTour(
     "hide_sidebar_header",
     {
@@ -8,6 +12,33 @@ registerWebsitePreviewTour(
         edition: true,
     },
     () => [
+        {
+            content: "Patch WebsiteBuilder to track mount state",
+            trigger: "*",
+            run() {
+                const lazyRegistry = registry.category("lazy_components");
+                const WebsiteBuilder = lazyRegistry.get("website.WebsiteBuilder");
+                let hasBuilderMounted = false;
+                let resolveBuilderMounted;
+
+                waitForBuilderMounted = () => {
+                    if (hasBuilderMounted) {
+                        return;
+                    }
+                    return new Promise((resolve) => (resolveBuilderMounted = resolve));
+                };
+                patchWithCleanup(WebsiteBuilder.prototype, {
+                    setup() {
+                        super.setup();
+                        onMounted(() => {
+                            hasBuilderMounted = true;
+                            resolveBuilderMounted();
+                        });
+                    },
+                });
+                waitForBuilderMounted();
+            },
+        },
         {
             content: "Click on the header",
             trigger: ":iframe #o_main_nav",
@@ -32,8 +63,11 @@ registerWebsitePreviewTour(
             trigger: ":iframe:not(:has(.o_loading_screen))",
         },
         {
-            content: "Wait for the 'Content Saved' notification",
-            trigger: ".o_notification :contains('Content Saved')",
+            content: "Wait for the builder to remount after iframe reload",
+            trigger: "*",
+            async run() {
+                await waitForBuilderMounted();
+            },
         },
         {
             content: "Check that the header changed to 'Sidebar'",
