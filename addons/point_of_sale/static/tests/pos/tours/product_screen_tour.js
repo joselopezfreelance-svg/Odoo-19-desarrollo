@@ -938,10 +938,22 @@ registry.category("web_tour.tours").add("test_product_long_press", {
             Dialog.confirm("Open Register"),
             ProductScreen.longPressProduct("Test Product"),
             Dialog.is(),
+<<<<<<< c5a71130809a8edb298589364c23158d748d3984
             {
                 content: "Check On hand quantity is display on product info popup",
                 trigger: ".section-inventory-body div:contains('On hand: 0')",
             },
+||||||| 6bbaea728dbcba49776e813c70dff649d041bdc9
+=======
+            {
+                content: "Check that VAT label is present in the product details popup",
+                trigger: ".section-financials .vat-label:contains('VAT')",
+            },
+            {
+                content: "Check that VAT value is correct in the product details popup",
+                trigger: ".section-financials .vat-value:contains('$ 15.00 (Parent Tax)')",
+            },
+>>>>>>> 576f03ed9289d859d2b65e00cb71711b9c552851
             Chrome.endTour(),
         ].flat(),
 });
