@@ -106,7 +106,26 @@ export class CallDebrief extends Component {
         }
 
         const mediaData = props.record.data[props.name];
-        const transcriptText = props.record.data[props.transcriptField] || "";
+        let transcriptText = props.record.data[props.transcriptField];
+
+        // If transcript field is not in the view, it won't be in record.data
+        // We fetch it manually if we have a valid resId and the field is defined in props
+        if (transcriptText === undefined && props.transcriptField && props.record.resId) {
+            try {
+                const [recordData] = await this.orm.read(
+                    props.record.resModel,
+                    [props.record.resId],
+                    [props.transcriptField]
+                );
+                transcriptText = recordData[props.transcriptField] || "";
+            } catch {
+                // Field might not exist on the model (e.g. if AI module not installed)
+                // or user has no access. Treat as empty transcript.
+                transcriptText = "";
+            }
+        }
+
+        transcriptText = transcriptText || "";
 
         let mediaObj = null;
 
