@@ -62,7 +62,7 @@ export class PaymentMercadoPago extends PaymentInterface {
                 const pendingLine = this.getPendingPaymentLine("mercado_pago");
 
                 if (pendingLine) {
-                    pendingLine.payment_method_id.payment_terminal.handleMercadoPagoWebhook();
+                    pendingLine.payment_method_id.payment_interface.handleMercadoPagoWebhook();
                 }
             }
         });
@@ -83,7 +83,7 @@ export class PaymentMercadoPago extends PaymentInterface {
             // Payment intent creation successfull, save it
             this.payment_intent = payment_intent;
             // After payment creation, make the payment intent canceling possible
-            line.setPaymentStatus("waitingCard");
+            line.setPaymentStatus("waitingCustomerAction");
             // Wait for payment intent status change and return status result
             return await new Promise((resolve) => {
                 this.webhook_resolver = resolve;
@@ -200,4 +200,4 @@ export class PaymentMercadoPago extends PaymentInterface {
     }
 }
 
-registry.category("electronic_payment_interfaces").add("mercado_pago", PaymentMercadoPago);
+registry.category("pos_payment_providers").add("mercado_pago", PaymentMercadoPago);

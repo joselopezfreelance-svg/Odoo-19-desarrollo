@@ -28,7 +28,7 @@ export class PaymentVivaCom extends PaymentInterface {
                     !paymentLine.isDone() &&
                     paymentLine.getPaymentStatus() !== "retry"
                 ) {
-                    paymentLine.payment_method_id.payment_terminal.handleVivaComStatusResponse(
+                    paymentLine.payment_method_id.payment_interface.handleVivaComStatusResponse(
                         paymentLine,
                         payload
                     );
@@ -82,7 +82,7 @@ export class PaymentVivaCom extends PaymentInterface {
         var order = this.pos.getOrder();
         var line = order.getSelectedPaymentline();
         let customerTrns = " ";
-        line.setPaymentStatus("waitingCard");
+        line.setPaymentStatus("waitingCustomerAction");
 
         if (order.partner) {
             customerTrns = order.partner.name + " - " + order.partner.email;
@@ -166,7 +166,7 @@ export class PaymentVivaCom extends PaymentInterface {
             const intervalId = setInterval(async () => {
                 const isPaymentStillValid = () =>
                     this.paymentLineResolvers[paymentLine.uuid] &&
-                    paymentLine.payment_status === "waitingCard" &&
+                    paymentLine.payment_status === "waitingCustomerAction" &&
                     sessionId === paymentLine.uiState.vivaSessionId;
                 if (!isPaymentStillValid()) {
                     clearInterval(intervalId);
@@ -210,4 +210,4 @@ export class PaymentVivaCom extends PaymentInterface {
     }
 }
 
-registry.category("electronic_payment_interfaces").add("viva_com", PaymentVivaCom);
+registry.category("pos_payment_providers").add("viva_com", PaymentVivaCom);

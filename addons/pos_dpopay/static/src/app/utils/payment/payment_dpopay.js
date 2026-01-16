@@ -86,7 +86,7 @@ export class PaymentDPOPay extends PaymentInterface {
             return false;
         }
         this.pollingInProgress = true;
-        line.setPaymentStatus("waitingCard");
+        line.setPaymentStatus("waitingCustomerAction");
         return await this._waitForPaymentToConfirm();
     }
 
@@ -269,7 +269,6 @@ export class PaymentDPOPay extends PaymentInterface {
             ]);
         } catch (error) {
             const line = this._pendingDPOPaymentLine();
-            this.pos.paymentTerminalInProgress = false;
             if (line) {
                 line.setPaymentStatus("force_done");
             }
