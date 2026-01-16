@@ -1626,7 +1626,7 @@ class PosOrderLine(models.Model):
                     'id': lot_recordset.id,
                     'name': lot_recordset.name,
                     'product_qty': total_quantity,
-                    'expiration_date': lot_recordset.expiration_date,
+                    'expiration_date': lot_recordset.expiration_date if 'expiration_date' in lot_recordset._fields else False,
                 })
 
         return result
