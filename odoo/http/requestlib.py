@@ -295,6 +295,9 @@ class Request:
         }
 
     def get_json_data(self):
+        # TODO lost: juc suggestion: to make serializer generic add hook here
+        # if self.env:
+        #     ...
         return json.loads(self.httprequest.get_data(as_text=True))
 
     def _get_profiler_context_manager(self):
