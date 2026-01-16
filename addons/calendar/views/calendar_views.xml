@@ -126,7 +126,8 @@
                             <label for="name"/>
                         </div>
                         <h1>
-                            <field name="name" placeholder="e.g. Business Lunch" readonly="not user_can_edit"/>
+                            <field name="name_placeholder" invisible="1"/> <!-- Used to compute the name field's placeholder. -->
+                            <field name="name" readonly="not user_can_edit" options="{'placeholder_field': 'name_placeholder'}"/>
                         </h1>
                     </div>
                     <group>
@@ -341,8 +342,9 @@
                 <field name="invalid_email_partner_ids" invisible="1"/> <!--used in many2many_attendees widget-->
                 <div class="d-flex align-items-center pt-1 pb-2" colspan="2">
                     <i class="fa fa-fw flex-shrink-0 fa-tag text-600 me-2" title="Booking Name"/>
+                    <field name="name_placeholder" invisible="1"/>
                     <field name="name" nolabel="1"
-                        placeholder="Add Title"
+                        options="{'placeholder_field': 'name_placeholder'}"
                         class="w-100 mb-0"
                     />
                 </div>

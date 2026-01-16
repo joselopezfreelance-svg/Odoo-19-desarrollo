@@ -131,6 +131,7 @@ class CalendarEvent(models.Model):
 
     # description
     name = fields.Char('Meeting Subject', required=True)
+    name_placeholder = fields.Char(compute='_compute_name_placeholder')
     description = fields.Html('Description',
         help="""When synchronization with an external calendar is active, this description is synchronized \
         with the one of the associated meeting in that external calendar. Any update will be propagated there \
@@ -289,6 +290,10 @@ class CalendarEvent(models.Model):
                 ('id', operator, value)
             ])
         ]
+
+    def _compute_name_placeholder(self):
+        for event in self:
+            event.name_placeholder = 'e.g. "Business Lunch"'
 
     @api.depends('attendee_ids', 'attendee_ids.state', 'partner_ids')
     def _compute_attendees_count(self):
