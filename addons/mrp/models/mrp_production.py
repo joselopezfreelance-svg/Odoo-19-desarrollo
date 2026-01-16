@@ -258,14 +258,6 @@ class MrpProduction(models.Model):
     production_location_id = fields.Many2one('stock.location', "Production Location", compute="_compute_production_location", store=True)
     picking_ids = fields.Many2many('stock.picking', compute='_compute_picking_ids', string='Picking associated to this manufacturing order')
     delivery_count = fields.Integer(string='Delivery Orders', compute='_compute_picking_ids')
-    consumption = fields.Selection([
-        ('flexible', 'Allowed'),
-        ('warning', 'Allowed with warning'),
-        ('strict', 'Blocked')],
-        required=True,
-        readonly=True,
-        default='flexible',
-    )
 
     mrp_production_child_count = fields.Integer("Number of generated MO", compute='_compute_mrp_production_child_count')
     mrp_production_source_count = fields.Integer("Number of source MO", compute='_compute_mrp_production_source_count')
@@ -1580,8 +1572,6 @@ class MrpProduction(models.Model):
         workorder_ids_to_confirm = set()
         for production in self:
             production_vals = {}
-            if production.bom_id:
-                production_vals.update({'consumption': production.bom_id.consumption})
             # In case of Serial number tracking, force the UoM to the UoM of product
             if production.product_tracking == 'serial' and production.product_uom_id != production.product_id.uom_id:
                 production_vals.update({
@@ -1726,54 +1716,63 @@ class MrpProduction(models.Model):
         self.is_planned = False
 
     def _get_consumption_issues(self):
-        """Compare the quantity consumed of the components, the expected quantity
-        on the BoM and the consumption parameter on the order.
-
-        :return: list of tuples (order_id, product_id, consumed_qty, expected_qty) where the
-            consumption isn't honored. order_id and product_id are recordset of mrp.production
-            and product.product respectively
+        """Compare the quantity consumed of the components to and the expected quantity based on:
+           - the BoM if assigned
+           - the 'To Consume' amount if no BoM assigned.
+        :return: list of tuples (mo, product, uom, move [opt], consumed_qty, expected_qty) where the
+                 qtys are in the uom of the move and the consumption quantity do not match the original BoM
+                 or expected_qty amount (for MOs with no BoM)
         :rtype: list
         """
         issues = []
         if self.env.context.get('skip_consumption', False):
             return issues
         for order in self:
-            if order.consumption == 'flexible' or not order.bom_id or not order.bom_id.bom_line_ids:
-                continue
-            expected_move_values = order._get_moves_raw_values()
-            expected_qty_by_product = defaultdict(float)
-            for move_values in expected_move_values:
-                move_product = self.env['product.product'].browse(move_values['product_id'])
-                move_uom = self.env['uom.uom'].browse(move_values['product_uom'])
-                move_product_qty = move_uom._compute_quantity(move_values['product_uom_qty'], move_product.uom_id)
-                expected_qty_by_product[move_product] += move_product_qty * order.qty_producing / order.product_qty
-
-            done_qty_by_product = defaultdict(float)
+            missing_lines = self.env['mrp.bom.line']
+            product_qty = order.product_qty
+            if order.bom_id:
+                missing_lines = order.bom_id.bom_line_ids - order.move_raw_ids.bom_line_id
+                product_qty = order.bom_id.product_uom_id._compute_quantity(order.bom_id.product_qty, order.product_uom_id, round=False)
+            factor = order.qty_producing / product_qty
             for move in order.move_raw_ids:
-                quantity = move.product_uom._compute_quantity(move._get_picked_quantity(), move.product_id.uom_id)
-                # extra lines with non-zero qty picked
-                if move.product_id not in expected_qty_by_product and move.picked and not move.product_id.uom_id.is_zero(quantity):
-                    issues.append((order, move.product_id, quantity, 0.0))
-                    continue
-                done_qty_by_product[move.product_id] += quantity if move.picked else 0.0
-
-            # origin lines from bom with different qty
-            for product, qty_to_consume in expected_qty_by_product.items():
-                quantity = done_qty_by_product.get(product, 0.0)
-                if product.uom_id.compare(qty_to_consume, quantity) != 0:
-                    issues.append((order, product, quantity, qty_to_consume))
-
+                picked_qty = move._get_picked_quantity()
+                # If there's no BoM, we simply rely on the quantity specified by the user.
+                if not order.bom_id:
+                    expected_qty = factor * move.product_uom_qty
+                # The extra moves could be originally added by the BoM (but later removed and readded) or completely foreign.
+                # If it's the former, we need to try some heuristics to match them with BoM lines with no corresponding moves.
+                # For now, we simply check whether the move has the same UoM and product id as the missing BoM line.
+                elif move.bom_line_id not in order.bom_id.bom_line_ids:
+                    for line in missing_lines:
+                        if line.product_id != move.product_id:
+                            continue
+                        if self.env.user.has_group('uom.group_uom') and line.product_uom_id != move.product_uom:
+                            continue
+                        expected_qty = line.product_uom_id._compute_quantity(factor * line.product_qty, move.product_uom)
+                        missing_lines -= line
+                        break
+                    # If we fail to match the move with a BoM line, it's most likely foreign.
+                    else:
+                        expected_qty = 0
+                elif line := move.bom_line_id:
+                    expected_qty = line.product_uom_id._compute_quantity(factor * line.product_qty, move.product_uom)
+                if move.product_uom.compare(picked_qty, expected_qty):
+                    issues.append((order, move.product_id, move.product_uom, move, picked_qty, expected_qty))
+            # Once we've matched every orphaned BoM line we could match with orphaned moves, we consider
+            # the leftover BoM lines missing.
+            for line in missing_lines:
+                issues.append((order, line.product_id, line.product_uom_id, False, 0, factor * line.product_qty))
         return issues
 
     def _action_generate_consumption_wizard(self, consumption_issues):
         ctx = self.env.context.copy()
         lines = []
-        for order, product_id, consumed_qty, expected_qty in consumption_issues:
-            lines.append((0, 0, {
+        for order, product_id, uom_id, move_id, consumed_qty, expected_qty in consumption_issues:
+            lines.append(Command.create({
                 'mrp_production_id': order.id,
+                'move_id': move_id and move_id.id,
                 'product_id': product_id.id,
-                'consumption': order.consumption,
-                'product_uom_id': product_id.uom_id.id,
+                'product_uom_id': uom_id.id,
                 'product_consumed_qty_uom': consumed_qty,
                 'product_expected_qty_uom': expected_qty
             }))
@@ -1858,8 +1857,9 @@ class MrpProduction(models.Model):
         # However, if the user clicks on 'Cancel', it is expected that the MO is either done or
         # canceled. If the MO is still in progress at this point, it means that the move raws
         # are either all done or a mix of done / canceled => the MO should be done.
-        mos_to_mark_as_done = self.filtered(lambda p: p.state not in ['done', 'cancel'] and p.bom_id.consumption == 'flexible')
-        if mos_to_mark_as_done:
+
+        mos_to_mark_as_done = self.filtered(lambda p: p.state not in ['done', 'cancel'])
+        if self.env.context.get('skip_consumption') and mos_to_mark_as_done:
             mos_to_mark_as_done.write({'state': 'done'})
 
         return True
