@@ -515,6 +515,21 @@ class ResourceCalendar(models.Model):
                 else:
                     end = end_dt.astimezone(tz)
                     tz_dates[(tz, end_dt)] = end
+
+                if (leave_resource and leave_resource._is_flexible() and leave_date_from.astimezone(tz).date() == leave_date_to.astimezone(tz).date()):
+                    leave_duration = (leave_date_to - leave_date_from).total_seconds() / 3600
+
+                    allocate_hours = leave_resource.calendar_id.hours_per_day
+                    midpoint = tz.localize(datetime.combine(leave_date_from.date(), time(12, 0)))
+                    end_time = (midpoint + timedelta(hours=allocate_hours / 2)).astimezone(utc).replace(tzinfo=None)
+
+                    if leave_date_from > end_time or leave_date_from < end_time < leave_date_to and leave_duration < allocate_hours:
+                        reference_dt = leave_date_from if leave_date_from >= end_time else leave_date_to
+                        diff_att_leave = leave_duration + (reference_dt - end_time).total_seconds() / 3600
+                        shift = timedelta(hours=diff_att_leave)
+
+                        leave_date_from -= shift
+                        leave_date_to -= shift
                 dt0 = string_to_datetime(leave_date_from).astimezone(tz)
                 dt1 = string_to_datetime(leave_date_to).astimezone(tz)
                 if leave_resource and leave_resource._is_fully_flexible():
