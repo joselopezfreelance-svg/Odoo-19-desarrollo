@@ -26,6 +26,16 @@
     box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
 }
 
+.o-CallDebriefTimeline-media-segment {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: #94a3b8; // Darker slate for visibility
+    opacity: 0.6;
+    z-index: 3;
+}
+
 .o-CallDebriefTimeline-transcript-marker {
     position: absolute;
     bottom: 3px;
@@ -36,7 +46,7 @@
     border-radius: 9999px; // Make it a pill shape
     transition: background 0.15s ease, height 0.15s ease;
     pointer-events: none;
-    z-index: 2;
+    z-index: 5;
 }
 
 .o-CallDebriefTimeline-playhead {

@@ -8,6 +8,10 @@
             </div>
             <div class="o-CallDebriefTimeline" t-ref="timeline" t-on-mousedown="onDragStart" t-att-style="'height: ' + state.timelineHeight + 'px;'">
                 <div class="o-CallDebriefTimeline-track">
+                    <t t-if="props.media">
+                        <div class="o-CallDebriefTimeline-media-segment"
+                             t-att-style="_stylePositionMediaSegment(props.media)"/>
+                    </t>
                     <t t-foreach="props.transcriptLines" t-as="line" t-key="line.startSecRelToCall + '-' + line_index">
                         <div class="o-CallDebriefTimeline-transcript-marker"
                              t-att-style="_stylePositionTranscriptMarker(line)"/>

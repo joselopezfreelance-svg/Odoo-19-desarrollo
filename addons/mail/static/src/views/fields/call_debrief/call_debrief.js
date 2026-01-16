@@ -268,6 +268,15 @@ export class CallDebrief extends Component {
         return lines;
     }
 
+    /**
+     * Propagates a playback time change from the master widget (transcript/timeline) to the
+     * underlying media element and updates the transcript highlight.
+     * The reverse "Media -> Master" is handled by `onTimeUpdate`.
+     *
+     * @param {Object} options
+     * @param {number} [options.timestamp] - The new time in seconds relative to the call start.
+     * @param {boolean} [options.play] - Whether to autoplay after seeking.
+     */
     setPlaybackTime = (options = {}) => {
         const { timestamp = this.state.currentTime, play: autoplay = this.state.isPlaying } =
             options;
@@ -280,10 +289,19 @@ export class CallDebrief extends Component {
         }
 
         if (this.mediaPlayerRef.el) {
-            const mediaTimestamp = timestamp; // offset is 0
-            this.mediaPlayerRef.el.currentTime = mediaTimestamp;
-            if (autoplay) {
-                this.mediaPlayerRef.el.play().catch(() => {});
+            const media = this.mediaPlayerRef.el;
+            if (!Number.isNaN(media.duration) && timestamp > media.duration) {
+                // Handling edge-case: media shorter than the call
+                media.currentTime = media.duration;
+                if (autoplay) {
+                    media.pause();
+                    this.state.isPlaying = false;
+                }
+            } else {
+                media.currentTime = timestamp;
+                if (autoplay) {
+                    media.play().catch(() => {});
+                }
             }
         }
     };
@@ -304,6 +322,13 @@ export class CallDebrief extends Component {
         }
 
         const mediaCurrentTime = ev.target.currentTime;
+        const mediaDuration = ev.target.duration;
+        // Handling edge-case: media shorter than the call
+        // When seeking past end, browser will try to seek to the end of the media
+        if (!Number.isNaN(mediaDuration) && this.state.currentTime > mediaDuration) {
+            return;
+        }
+
         this.state.currentTime = mediaCurrentTime; // offset 0
         this.updateTranscriptHighlight(this.state.currentTime);
     };
@@ -321,6 +346,17 @@ export class CallDebrief extends Component {
         if (this.onMediaLoadedCallback) {
             this.onMediaLoadedCallback();
             this.onMediaLoadedCallback = null;
+        }
+    };
+
+    /**
+     * Updates the media state with the actual duration from the file metadata.
+     * This handles cases where the DB call duration differs from the recording length.
+     */
+    onLoadedMetadata = (ev) => {
+        const duration = ev.target.duration;
+        if (this.state.media && !Number.isNaN(duration)) {
+            this.state.media.duration = duration;
         }
     };
 
@@ -369,39 +405,6 @@ export class CallDebrief extends Component {
             (line) => line.startSecRelToCall === highlightedTimestamp
         );
     }
-
-    /**
-     * Jumps to the next or previous transcript line.
-     * @param {number} offset - 1 for next line, -1 for previous line.
-     */
-    _jumpToTranscriptLine(offset) {
-        if (!this.hasTranscriptLines) {
-            return;
-        }
-
-        const currentLineIndex = this._getHighlightedLineIndex();
-        let targetIndex = -1;
-
-        if (currentLineIndex === -1) {
-            targetIndex = offset > 0 ? 0 : this.state.transcriptLines.length - 1;
-        } else {
-            targetIndex = currentLineIndex + offset;
-            while (
-                targetIndex >= 0 &&
-                targetIndex < this.state.transcriptLines.length &&
-                this.state.transcriptLines[targetIndex].isGap
-            ) {
-                targetIndex += offset;
-            }
-        }
-
-        if (targetIndex >= 0 && targetIndex < this.state.transcriptLines.length) {
-            const targetLine = this.state.transcriptLines[targetIndex];
-            this.pendingMediaSeek = true;
-            this.setPlaybackTime({ timestamp: targetLine.startSecRelToCall });
-        }
-    }
-
     onTranscriptLineClick = (line) => {
         this.setPlaybackTime({ timestamp: line.startSecRelToCall });
     };
@@ -466,6 +469,39 @@ export class CallDebrief extends Component {
     };
 
     /**
+     * Jumps to the next or previous transcript line.
+     * @param {number} offset - 1 for next line, -1 for previous line.
+     */
+    _jumpToTranscriptLine(offset) {
+        if (!this.hasTranscriptLines) {
+            return;
+        }
+
+        const currentLineIndex = this._getHighlightedLineIndex();
+        let targetIndex = -1;
+
+        if (currentLineIndex === -1) {
+            targetIndex = offset > 0 ? 0 : this.state.transcriptLines.length - 1;
+        } else {
+            targetIndex = currentLineIndex + offset;
+            while (
+                targetIndex >= 0 &&
+                targetIndex < this.state.transcriptLines.length &&
+                this.state.transcriptLines[targetIndex].isGap
+            ) {
+                targetIndex += offset;
+            }
+        }
+
+        if (targetIndex >= 0 && targetIndex < this.state.transcriptLines.length) {
+            const targetLine = this.state.transcriptLines[targetIndex];
+            this.pendingMediaSeek = true;
+            this.setPlaybackTime({ timestamp: targetLine.startSecRelToCall });
+        }
+        this.showFeedback(`${offset > 0 ? "next" : "previous"} line`);
+    }
+
+    /**
      * Adjusts the playback rate based on the given delta.
      * @param {number} delta - 1 to increase speed, -1 to decrease speed.
      */
@@ -512,6 +548,10 @@ export class CallDebrief extends Component {
     togglePlay = () => {
         const media = this.mediaPlayerRef.el;
         if (!media) {
+            return;
+        }
+        if (this.state.currentTime > media.duration) {
+            this.showFeedback("End of Media");
             return;
         }
         if (this.state.isPlaying) {
