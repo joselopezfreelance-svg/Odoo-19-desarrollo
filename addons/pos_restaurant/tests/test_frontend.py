@@ -6,7 +6,15 @@ from odoo.addons.point_of_sale.tests.common_setup_methods import setup_product_c
 from odoo.addons.point_of_sale.tests.common import archive_products
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 from odoo import Command
+<<<<<<< 0af160697b1fb7498fd0728cbcba975f3375be8b
 import json
+||||||| 6c990031df787f64480df3cbd713b8d1499cff20
+
+from datetime import datetime
+=======
+
+from datetime import datetime, timedelta
+>>>>>>> c955fad96fe70b4059ff920184a7ad8da5677c74
 
 @odoo.tests.tagged('post_install', '-at_install')
 class TestFrontendCommon(TestPointOfSaleHttpCommon):
@@ -632,6 +640,84 @@ class TestFrontend(TestFrontendCommon):
         })
         self.start_pos_tour('test_preset_timing_restaurant')
         self.main_pos_config.write({'default_preset_id': self.preset_eat_in.id})
+<<<<<<< 0af160697b1fb7498fd0728cbcba975f3375be8b
+||||||| 6c990031df787f64480df3cbd713b8d1499cff20
+        # remove time slot for this preset
+        self.preset_takeaway.resource_calendar_id = False
+        self.start_pos_tour('test_preset_timing_restaurant_dialog')
+
+    def test_restaurant_preset_takeout_tour(self):
+        self.pos_config.write({
+            'printer_ids': False,
+            'is_order_printer': False,
+            'use_presets': True,
+            'default_preset_id': self.env.ref('pos_restaurant.pos_takein_preset', False).id,
+            'available_preset_ids': [(6, 0, [
+                self.env.ref('pos_restaurant.pos_takeout_preset').id,
+                self.env.ref('pos_restaurant.pos_delivery_preset').id,
+            ])]
+        })
+        self.pos_config.with_user(self.pos_admin).open_ui()
+        self.start_pos_tour('RestaurantPresetTakeoutTour', login="pos_admin")
+        order = self.pos_config.current_session_id.order_ids[0]
+        self.assertEqual(order.preset_id, self.env.ref('pos_restaurant.pos_takeout_preset'), "The preset should be 'Takeout'")
+        expected_time = datetime(2025, 2, 12, 14, 40)
+        self.assertEqual(order.preset_time, expected_time, f"The preset time should be {expected_time}, but got {order.preset_time}")
+=======
+        # remove time slot for this preset
+        self.preset_takeaway.resource_calendar_id = False
+        self.start_pos_tour('test_preset_timing_restaurant_dialog')
+
+    def test_preset_future_timing_restaurant(self):
+        """
+        Test to set order preset future date inside a tour
+        """
+        self.preset_eat_in = self.env['pos.preset'].create({
+            'name': 'Eat in',
+        })
+        self.preset_takeaway = self.env['pos.preset'].create({
+            'name': 'Takeaway',
+            'identification': 'name',
+        })
+        self.main_pos_config.write({
+            'use_presets': True,
+            'default_preset_id': self.preset_eat_in.id,
+            'available_preset_ids': [(6, 0, [self.preset_takeaway.id])],
+        })
+        resource_calendar = self.env['resource.calendar'].create({
+            'name': 'Takeaway',
+            'attendance_ids': [(0, 0, {
+                'name': 'Takeaway',
+                'dayofweek': str(day),
+                'hour_from': 0,
+                'hour_to': 24,
+                'day_period': 'morning',
+            }) for day in range(0, 7)],
+        })
+        self.preset_takeaway.write({
+            'use_timing': True,
+            'resource_calendar_id': resource_calendar
+        })
+        self.start_pos_tour('test_cancel_future_order')
+
+    def test_restaurant_preset_takeout_tour(self):
+        self.pos_config.write({
+            'printer_ids': False,
+            'is_order_printer': False,
+            'use_presets': True,
+            'default_preset_id': self.env.ref('pos_restaurant.pos_takein_preset', False).id,
+            'available_preset_ids': [(6, 0, [
+                self.env.ref('pos_restaurant.pos_takeout_preset').id,
+                self.env.ref('pos_restaurant.pos_delivery_preset').id,
+            ])]
+        })
+        self.pos_config.with_user(self.pos_admin).open_ui()
+        self.start_pos_tour('RestaurantPresetTakeoutTour', login="pos_admin")
+        order = self.pos_config.current_session_id.order_ids[0]
+        self.assertEqual(order.preset_id, self.env.ref('pos_restaurant.pos_takeout_preset'), "The preset should be 'Takeout'")
+        expected_time = datetime(2025, 2, 12, 14, 40)
+        self.assertEqual(order.preset_time, expected_time, f"The preset time should be {expected_time}, but got {order.preset_time}")
+>>>>>>> c955fad96fe70b4059ff920184a7ad8da5677c74
 
     def test_restaurant_preset_eatin_tour(self):
         self.pos_config.write({
@@ -741,3 +827,73 @@ class TestFrontend(TestFrontendCommon):
         self.pos_config.is_order_printer = False
         self.pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_combo_synchronisation')
+<<<<<<< 0af160697b1fb7498fd0728cbcba975f3375be8b
+||||||| 6c990031df787f64480df3cbd713b8d1499cff20
+
+    def test_combo_children_qty_updated_with_note(self):
+        setup_product_combo_items(self)
+        self.pos_config.write({'printer_ids': False})
+        self.pos_config.with_user(self.pos_user).open_ui()
+        self.start_pos_tour('test_combo_children_qty_updated_with_note')
+=======
+
+    def test_combo_children_qty_updated_with_note(self):
+        setup_product_combo_items(self)
+        self.pos_config.write({'printer_ids': False})
+        self.pos_config.with_user(self.pos_user).open_ui()
+        self.start_pos_tour('test_combo_children_qty_updated_with_note')
+
+    def test_future_orders_are_not_cancelled(self):
+        """
+        This test ensures that a future order is not cancelled when the PoS session is closed.
+        """
+        self.pos_config.with_user(self.pos_user).open_ui()
+
+        session = self.pos_config.current_session_id
+        product = self.env['product.product'].search([('available_in_pos', '=', True)], limit=1)
+
+        present_order = self.env['pos.order'].create({
+            'company_id': self.env.company.id,
+            'session_id': session.id,
+            'lines': [(0, 0, {
+                'name': "OL/0001",
+                'product_id': product.id,
+                'price_unit': 10.0,
+                'discount': 0.0,
+                'qty': 1.0,
+                'tax_ids': False,
+                'price_subtotal': 10.0,
+                'price_subtotal_incl': 10.0,
+            })],
+            'amount_tax': 0.0,
+            'amount_total': 10.0,
+            'amount_paid': 0.0,
+            'amount_return': 0.0,
+            'preset_time': datetime.now(),
+        })
+        future_order = self.env['pos.order'].create({
+            'company_id': self.env.company.id,
+            'session_id': session.id,
+            'lines': [(0, 0, {
+                'name': "OL/0002",
+                'product_id': product.id,
+                'price_unit': 10.0,
+                'discount': 0.0,
+                'qty': 1.0,
+                'tax_ids': False,
+                'price_subtotal': 10.0,
+                'price_subtotal_incl': 10.0,
+            })],
+            'amount_tax': 0.0,
+            'amount_total': 10.0,
+            'amount_paid': 0.0,
+            'amount_return': 0.0,
+            'preset_time': datetime.now() + timedelta(days=1),
+        })
+
+        self.start_pos_tour('test_futur_orders_are_not_cancelled')
+        self.pos_config.current_session_id.close_session_from_ui()
+        self.assertEqual(present_order.state, 'cancel')
+        self.assertEqual(future_order.state, 'draft')
+        self.assertEqual(future_order.session_id.id, False)
+>>>>>>> c955fad96fe70b4059ff920184a7ad8da5677c74
