@@ -23,6 +23,9 @@ export class ProductPage extends Interaction {
         'label[name="o_wsale_attribute_image_selector"] input': {
             't-on-change': this.onChangeImageAttribute,
         },
+        'label[name="o_wsale_attribute_thumbnail_selector"] input': {
+            't-on-change': this.onChangeThumbnailAttribute,
+        },
         '.o_variant_pills': { 't-on-click': this.onChangePillsAttribute },
     };
 
@@ -148,6 +151,28 @@ export class ProductPage extends Interaction {
     }
 
     /**
+     * Highlight the selected thumbnail.
+     *
+     * @param {MouseEvent} ev
+     */
+    onChangeThumbnailAttribute(ev) {
+        const parent = ev.target.closest('.js_product');
+        const images = parent.querySelectorAll('label[name="o_wsale_attribute_thumbnail_selector"]');
+        images.forEach(el => el.classList.remove('active'));
+        images.forEach(el => {
+            const input = el.querySelector('input');
+            if (input && input.checked) {
+                el.classList.add('active');
+            }
+        });
+        const attrValueEl = ev.target
+            .closest('[name="variant_attribute"]')?.querySelector('[name="attribute_value"]');
+        if (attrValueEl) {
+            attrValueEl.innerText = ev.target.dataset.valueName;
+        }
+    }
+
+    /**
      * Highlight the selected pill.
      *
      * @param {MouseEvent} ev
@@ -199,7 +224,10 @@ export class ProductPage extends Interaction {
             });
             if (combinationChanged) {
                 this._changeAttribute(
-                    '.css_attribute_color, [name="o_wsale_attribute_image_selector"], .o_variant_pills'
+                    '.css_attribute_color,' +
+                    '[name="o_wsale_attribute_image_selector"],' +
+                    '[name="o_wsale_attribute_thumbnail_selector"],' +
+                    '.o_variant_pills'
                 );
             }
         }
@@ -609,6 +637,18 @@ export class ProductPage extends Interaction {
         }
         if (comparePrice) {
             comparePrice.classList.toggle('d-none', combination.has_discounted_price);
+        }
+
+        if (combination.attribute_value_images) {
+            Object.entries(combination.attribute_value_images).forEach(([valueId, imageUrl]) => {
+                const input = parent.querySelector(`input[data-value-id="${valueId}"]`);
+                if (input) {
+                    const label = input.closest('label[name="o_wsale_attribute_thumbnail_selector"]');
+                    if (label) {
+                        label.style.backgroundImage = `url(${imageUrl})`;
+                    }
+                }
+            });
         }
 
         this._toggleDisable(parent, isCombinationPossible);
