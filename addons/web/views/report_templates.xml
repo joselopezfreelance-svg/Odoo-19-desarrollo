@@ -412,12 +412,12 @@
                         <t t-out="footer_additionnal_content"/>
                     </td>
                 </tr>
-                <tr t-if="not is_centered_footer and (is_preview or report_type == 'pdf')">
+                <tr t-if="not hide_page_numbers and not is_centered_footer and (is_preview or report_type == 'pdf')">
                     <td class="align-bottom text-end ps-3">
                         <t t-out="footer_pager"/>
                     </td>
                 </tr>
-                <tr t-elif="is_centered_footer">
+                <tr t-elif="not hide_page_numbers and is_centered_footer">
                     <td class="align-top text-center">
                         <t t-out="footer_additionnal_content"/>
                         <t t-out="footer_pager"/>
