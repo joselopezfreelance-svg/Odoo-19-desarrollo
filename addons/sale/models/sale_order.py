@@ -1848,7 +1848,7 @@ class SaleOrder(models.Model):
             is_tx_pending = self.get_portal_last_transaction().state == 'pending'
             if self._has_to_be_signed():
                 if self._has_to_be_paid():
-                    access_opt['title'] = _("View Quotation") if is_tx_pending else _("Sign & Pay Quotation")
+                    access_opt['title'] = _("View Quotation")
                 else:
                     access_opt['title'] = _("Review & Sign Quotation")
             elif self._has_to_be_paid() and not is_tx_pending:
