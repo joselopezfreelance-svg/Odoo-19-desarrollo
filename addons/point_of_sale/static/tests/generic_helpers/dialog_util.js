@@ -14,7 +14,7 @@ export function confirm(confirmationText, button = ".btn-primary") {
 export function cancel() {
     return {
         content: "cancel dialog",
-        trigger: `.modal .modal-header button[aria-label="Close"]`,
+        trigger: `.modal:has(.modal-footer) .modal-header button[aria-label="Close"]`,
         run: "click",
     };
 }
@@ -38,7 +38,7 @@ export function is({ title } = {}) {
 export function isNot() {
     return {
         content: "no dialog is open",
-        trigger: negate(".modal-open"),
+        trigger: negate(".modal"),
     };
 }
 
