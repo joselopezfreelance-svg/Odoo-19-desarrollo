@@ -125,11 +125,13 @@ export class LivechatService {
         this.store.insert(store_data);
         const channel = this.store["discuss.channel"].get(channel_id);
         const ONE_DAY_TTL = 60 * 60 * 24;
-        expirableStorage.setItem(
-            "im_livechat_previous_operator",
-            channel.livechat_operator_id.id,
-            ONE_DAY_TTL * 7
-        );
+        if (channel.currentAgent) {
+            expirableStorage.setItem(
+                "im_livechat_previous_operator",
+                channel.currentAgent.id,
+                ONE_DAY_TTL * 7
+            );
+        }
         return channel;
     }
 
