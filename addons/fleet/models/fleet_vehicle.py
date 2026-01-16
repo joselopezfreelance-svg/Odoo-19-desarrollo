@@ -429,6 +429,22 @@ class FleetVehicle(models.Model):
                     note=_('Review driver change of %s and specify End date', vehicle.display_name),
                     user_id=vehicle.manager_id.id or self.env.user.id,
                 )
+                driver_id = vals.get('driver_id', vehicle.driver_id.id)
+                future_driver_id = vals.get('future_driver_id', vehicle.future_driver_id.id)
+                if driver_id and driver_id == future_driver_id:
+                    vals['future_driver_id'] = False
+                    if vehicle.vehicle_type == 'car':
+                        vals['plan_to_change_car'] = False
+                    elif vehicle.vehicle_type == 'bike':
+                        vals['plan_to_change_bike'] = False
+                    if driver_id:
+                        other_vehicles = self.search([
+                            ('future_driver_id', '=', driver_id),
+                            ('vehicle_type', '=', vehicle.vehicle_type),
+                            ('id', '!=', vehicle.id),
+                        ])
+                        if other_vehicles:
+                            other_vehicles.write({'future_driver_id': False})
 
         if 'active' in vals and not vals['active']:
             self.env['fleet.vehicle.log.contract'].search([('vehicle_id', 'in', self.ids)]).active = False
