@@ -733,3 +733,16 @@ class TestEventNotifications(CalendarMailCommon):
 
         for expected, actual in zip(expected_alarms, actual_alarms):
             self.assertEqual(actual, expected)
+
+    def test_calendar_reminder_without_and_with_alarm_type_and_interval(self):
+        """Test the calendar reminder name without and with the alarm type and interval."""
+        alarm = Form(self.env['calendar.alarm'])
+        alarm.alarm_type = False
+        self.assertFalse(alarm.name)
+
+        alarm.interval = False
+        alarm.alarm_type = 'notification'
+        self.assertFalse(alarm.name)
+
+        alarm.interval = 'hours'
+        self.assertEqual(alarm.name, 'Notification - 1 Hours')

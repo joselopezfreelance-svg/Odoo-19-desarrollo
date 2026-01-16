@@ -66,6 +66,9 @@ class CalendarAlarm(models.Model):
 
     @api.onchange('duration', 'interval', 'alarm_type', 'notify_responsible')
     def _onchange_duration_interval(self):
+        if not (self.alarm_type and self.interval):
+            self.name = False
+            return
         if self.notify_responsible and self.alarm_type in ('email', 'notification'):
             self.notify_responsible = False
         display_interval = self._interval_selection.get(self.interval, '')
