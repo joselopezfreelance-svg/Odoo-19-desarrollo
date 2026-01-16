@@ -4,6 +4,7 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { QuickVoiceSettings } from "@mail/discuss/call/common/quick_voice_settings";
 import { QuickVideoSettings } from "@mail/discuss/call/common/quick_video_settings";
+import { RecordingDialog } from "@mail/discuss/call/common/recording_dialog";
 import { attClassObjectToString } from "@mail/utils/common/format";
 import { CALL_PROMOTE_FULLSCREEN } from "@mail/discuss/call/common/discuss_channel_model_patch";
 
@@ -179,7 +180,7 @@ registerCallAction("record-call", {
         if (store.rtc.recordingState.recording) {
             store.rtc.stopRecordingDebounce();
         } else {
-            store.rtc.startRecordingDebounce({ transcription: true, video: true });
+            store.env.services.dialog.add(RecordingDialog, {});
         }
     },
     sequence: 50,
