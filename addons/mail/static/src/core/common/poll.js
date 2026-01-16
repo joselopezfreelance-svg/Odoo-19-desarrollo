@@ -1,4 +1,6 @@
+import { PollVotesPanel } from "@mail/core/common/poll_votes_panel";
 import { useDynamicInterval } from "@mail/utils/common/misc";
+
 import { Component, useState } from "@odoo/owl";
 
 import { _t } from "@web/core/l10n/translation";
@@ -74,6 +76,10 @@ export class Poll extends Component {
             this.state.voting = false;
             this.state.selectedOptionIds.clear();
         }
+    }
+
+    onClickNumberOfVotes() {
+        this.env.services.dialog.add(PollVotesPanel, { poll: this.props.poll });
     }
 
     onOptionCheckboxToggle(optionId, checked) {

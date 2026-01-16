@@ -75,6 +75,52 @@ class WebclientController(ThreadController):
                     fields_params={"request_list": params["request_list"]},
                     as_thread=True,
                 )
+        if name == "/mail/poll/options":
+            poll_id = params.get("poll_id")
+            # sudo - mail.poll: can access poll, read access is
+            # validated by "_get_thread_with_access" afterwards.
+            if poll := request.env["mail.poll"].sudo().search([("id", "=", poll_id)]):
+                if self._get_thread_with_access(
+                    poll.start_message.model,
+                    poll.start_message.res_id,
+                    mode="read",
+                ):
+                    store.add(poll.option_ids, ["number_of_votes", "option_label"])
+        if name == "/mail/poll_option/votes":
+            option_id = params.get("poll_option_id")
+            # sudo - mail.poll.option: can access poll option, read
+            # access is validated by "_get_thread_with_access"
+            # afterwards.
+            if option := request.env["mail.poll.option"].sudo().search([("id", "=", option_id)]):
+                start_message = option.poll_id.start_message_id
+                if self._get_thread_with_access(
+                    start_message.model,
+                    start_message.res_id,
+                    mode="read",
+                ):
+                    store.add(
+                        option.vote_ids,
+                        [
+                            Store.One("option_id", []),
+                            Store.One(
+                                "user_id",
+                                lambda res: res.one(
+                                    "partner_id",
+                                    lambda res: (
+                                        res.from_method("_store_avatar_fields"),
+                                        res.attr("name"),
+                                    ),
+                                ),
+                            ),
+                            Store.One(
+                                "guest_id",
+                                lambda res: (
+                                    res.from_method("_store_avatar_fields"),
+                                    res.attr("name"),
+                                ),
+                            ),
+                        ],
+                    )
 
     @classmethod
     def _process_request_for_logged_in_user(self, store: Store, name, params):
