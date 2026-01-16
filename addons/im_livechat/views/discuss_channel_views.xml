@@ -5,6 +5,7 @@
         <record id="discuss_channel_view_search" model="ir.ui.view">
             <field name="name">discuss.channel.search</field>
             <field name="model">discuss.channel</field>
+            <field name="priority" eval="5"/>
             <field name="arch" type="xml">
                 <search string="Search history">
                     <field name="livechat_agent_partner_ids" string="Agent"/>
