@@ -1,9 +1,26 @@
 .o_mail_template_preview_form_view {
     .o_form_label.o_form_label_readonly {
-        opacity: 1;
         font-weight: 500;
     }
     .o_attachment {
         max-width: 325px;
+    }
+    div {
+        &[name="lang"] {
+            width: 40px;
+            .o_select_menu_caret::after {
+                visibility: visible;
+            }
+        }
+        &[name="resource_ref"] {
+            width: 300px;
+            .o_row {
+                align-items: stretch;
+            }
+        }
+    }
+    iframe {
+        width: 100%;
+        min-height: calc(100vh - 340px);
     }
 }
