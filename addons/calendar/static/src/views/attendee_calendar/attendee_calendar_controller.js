@@ -52,10 +52,20 @@ export class AttendeeCalendarController extends CalendarController {
 
     getQuickCreateFormViewProps(record) {
         const props = super.getQuickCreateFormViewProps(record);
+        const partnerFiltersDiv = document.querySelector('[data-name="partner_ids"]');
+        const partnerIds = [];
+        if (partnerFiltersDiv) {
+            const partnerFilters = partnerFiltersDiv.querySelectorAll(".o_calendar_filter_item");
+            partnerFilters.forEach((partnerFilter) => {
+                if (partnerFilter.querySelector("[type='checkbox']").checked === true) {
+                    partnerIds.push(parseInt(partnerFilter.dataset.value));
+                }
+            })
+        }
         return {
             ...props,
             size: "md",
-            context: { ...props.context, ...this.props.context },
+            context: { ...props.context, ...this.props.context, default_partner_ids: partnerIds},
             onRecordSave: async (record) => {
                 if (!record.data.name) {
                     await record.update({ name: _t("(No Title)") });

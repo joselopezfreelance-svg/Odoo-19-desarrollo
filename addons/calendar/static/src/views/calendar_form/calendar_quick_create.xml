@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="calendar.CalendarQuickCreateFormView" t-inherit="web.FormView" t-inherit-mode="primary">
+        <xpath expr="./div[@t-ref='root']" position="attributes">
+            <attribute name="t-on-keydown">onKeydown</attribute>
+        </xpath>
+    </t>
+
     <t t-name="calendar.CalendarQuickCreateButtons" t-inherit="web.FormViewDialog.ToOne.buttons">
         <xpath expr="//button[hasclass('o_form_button_save')]" position="after">
             <button t-if="!props.resId" class="btn btn-secondary" t-on-click="goToFullEvent">More Options</button>

@@ -36,9 +36,16 @@ function getDefaultValuesFromRecord(data) {
 }
 
 export class CalendarQuickCreateFormController extends CalendarFormController {
+    static template = "calendar.CalendarQuickCreateFormView";
+
+    get fullEventContext() {
+        return {
+            ...this.props.context,
+            ...getDefaultValuesFromRecord(this.model.root.data),
+        }
+    }
 
     goToFullEvent() {
-        const context = getDefaultValuesFromRecord(this.model.root.data);
         return this.actionService.doAction(
             {
                 type: "ir.actions.act_window",
@@ -47,12 +54,17 @@ export class CalendarQuickCreateFormController extends CalendarFormController {
                 res_id: this.model.root.resId || false,
             },
             {
-                additionalContext: {
-                    ...this.props.context,
-                    ...context,
-                },
+                additionalContext: this.fullEventContext,
             }
         );
+    }
+
+    onKeydown(ev) {
+        // If the focus is on a wysiwyg, the submission is not triggered when the
+        // Enter key is pressed, in order to allow users to start a new line.
+        if (event.key === "Enter" && !ev.target.classList.contains("note-editable")) {
+            this.save();
+        }
     }
 
     /**

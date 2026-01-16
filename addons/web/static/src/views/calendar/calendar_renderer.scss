@@ -55,7 +55,7 @@
             background-color: rgba($o-action, var(--o-bg-opacity));
         }
 
-        &.o_past_event::after {
+        &.o_unplanned_event::after {
             content: '';
             @include o-position-absolute(0, 0, 0, 0);
             display: block;
@@ -184,6 +184,12 @@
             .fc-popover-body {
                 max-height: 500px;
                 overflow: auto;
+
+                .fc-daygrid-event {
+                    font-size: 0.95em;
+                    margin: 1px;
+                    padding: 1px;
+                }
             }
 
             &.o_calendar_disabled {

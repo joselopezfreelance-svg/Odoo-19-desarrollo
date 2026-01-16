@@ -28,6 +28,7 @@ export class FollowerSubtypeDialog extends Component {
             const { store_data, subtype_ids } = await rpc("/mail/read_subscription_data", {
                 follower_id: this.props.follower.id,
             });
+            console.log("has fetch data for form");
             this.store.insert(store_data);
             this.state.subtypes = subtype_ids.map((id) =>
                 this.store["mail.message.subtype"].get(id)

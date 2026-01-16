@@ -118,8 +118,6 @@ export class CalendarCommonRenderer extends Component {
             eventDragStart: this.onEventDragStart,
             eventDragStop: this.onEventDragStop,
             eventDrop: this.onEventDrop,
-            eventMouseEnter: this.onEventMouseEnter,
-            eventMouseLeave: this.onEventMouseLeave,
             eventClassNames: this.eventClassNames,
             eventDidMount: this.onEventDidMount,
             eventContent: this.onEventContent,
@@ -298,6 +296,11 @@ export class CalendarCommonRenderer extends Component {
         }
         return true;
     }
+
+    isEventPlanned(event) {
+        return DateTime.now() < event.end;
+    }
+
     eventClassNames({ el, event }) {
         const classesToAdd = [];
         classesToAdd.push("o_event");
@@ -320,8 +323,8 @@ export class CalendarCommonRenderer extends Component {
             if (record.duration <= 0.25) {
                 classesToAdd.push("o_event_oneliner");
             }
-            if (DateTime.now() >= record.end) {
-                classesToAdd.push("o_past_event");
+            if (!this.isEventPlanned(record)) {
+                classesToAdd.push("o_unplanned_event");
             }
 
             if (!record.isAllDay && !record.isTimeHidden && record.isMonth) {
@@ -428,15 +431,6 @@ export class CalendarCommonRenderer extends Component {
             res.id = existingRecord.id;
         }
         return res;
-    }
-    onEventMouseEnter(info) {
-        this.highlightEvent(info.event, "o_cw_custom_highlight");
-    }
-    onEventMouseLeave(info) {
-        if (!info.event.id) {
-            return;
-        }
-        this.unhighlightEvent(info.event, "o_cw_custom_highlight");
     }
     onEventDragStart(info) {
         this.props.cleanSquareSelection();
