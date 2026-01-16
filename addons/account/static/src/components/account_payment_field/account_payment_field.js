@@ -28,10 +28,12 @@ export class AccountPaymentField extends Component {
     getInfo() {
         const info = this.props.record.data[this.props.name] || {
             content: [],
+            exchange_info: null,
             outstanding: false,
             title: "",
             move_id: this.props.record.resId,
         };
+        debugger
         for (const [key, value] of Object.entries(info.content)) {
             value.index = key;
             value.amount_formatted = formatMonetary(value.amount, {
@@ -41,9 +43,19 @@ export class AccountPaymentField extends Component {
                 // value.date is a string, parse to date and format to the users date format
                 value.formattedDate = formatDate(deserializeDate(value.date))
             }
+        };
+        const exchange_info = info.exchange_info;
+
+        if (exchange_info) {
+            const exchange_amount = exchange_info.exchange_amount
+            exchange_info.exchange_amount_formatted = formatMonetary(Math.abs(exchange_amount), {
+                currencyId: exchange_info.currency_id,
+            });
+
         }
         return {
             lines: info.content,
+            exchange_info: exchange_info,
             outstanding: info.outstanding,
             title: info.title,
             moveId: info.move_id,
@@ -57,6 +69,11 @@ export class AccountPaymentField extends Component {
             _onRemoveMoveReconcile: this.removeMoveReconcile.bind(this),
             _onOpenMove: this.openMove.bind(this),
         });
+    }
+
+    async onExchangeInfoClick(exchange_info) {
+        const action = await this.orm.call(this.props.record.resModel, 'action_open_exchange_items', [exchange_info.exchange_lines || []], {});
+        this.action.doAction(action)
     }
 
     async assignOutstandingCredit(moveId, id) {

@@ -1508,9 +1508,18 @@ class AccountMove(models.Model):
 
             if move.state in {'draft', 'posted'} and move.is_invoice(include_receipts=True):
                 reconciled_vals = []
-                reconciled_partials = move.sudo()._get_all_reconciled_invoice_partials()
+                reconciled_partials = move.sudo()._get_all_reconciled_invoice_partials(include_caba=True)
+                exchange_lines = self.env['account.move.line']
+                total_exchange_amount = 0.0
                 for reconciled_partial in reconciled_partials:
                     counterpart_line = reconciled_partial['aml']
+                    if counterpart_line.move_id.tax_cash_basis_rec_id:
+                        continue
+                    if reconciled_partial['is_exchange']:
+                        total_exchange_amount += counterpart_line.balance
+                        exchange_lines |= counterpart_line
+                        continue
+
                     if counterpart_line.move_id.ref:
                         reconciliation_ref = '%s (%s)' % (counterpart_line.move_id.name, counterpart_line.move_id.ref)
                     else:
@@ -1525,7 +1534,7 @@ class AccountMove(models.Model):
                         'journal_name': counterpart_line.journal_id.name,
                         'company_name': counterpart_line.journal_id.company_id.name if counterpart_line.journal_id.company_id != move.company_id else False,
                         'amount': reconciled_partial['amount'],
-                        'currency_id': move.company_id.currency_id.id if reconciled_partial['is_exchange'] else reconciled_partial['currency'].id,
+                        'currency_id': reconciled_partial['currency'].id,
                         'date': counterpart_line.date,
                         'partial_id': reconciled_partial['partial_id'],
                         'account_payment_id': counterpart_line.payment_id.id,
@@ -1534,11 +1543,16 @@ class AccountMove(models.Model):
                         'is_refund': counterpart_line.move_id.move_type in ['in_refund', 'out_refund'],
                         'ref': reconciliation_ref,
                         # these are necessary for the views to change depending on the values
-                        'is_exchange': reconciled_partial['is_exchange'],
                         'amount_company_currency': formatLang(self.env, abs(counterpart_line.balance), currency_obj=counterpart_line.company_id.currency_id),
-                        'amount_foreign_currency': foreign_currency and formatLang(self.env, abs(counterpart_line.amount_currency), currency_obj=foreign_currency)
+                        'amount_foreign_currency': foreign_currency and formatLang(self.env, abs(counterpart_line.amount_currency), currency_obj=foreign_currency),
                     })
                 payments_widget_vals['content'] = reconciled_vals
+                if total_exchange_amount:
+                    payments_widget_vals['exchange_info'] = {
+                        'exchange_amount': total_exchange_amount,
+                        'currency_id': move.company_id.currency_id.id,
+                        'exchange_lines': exchange_lines.ids,
+                    }
 
             if payments_widget_vals['content']:
                 move.invoice_payments_widget = payments_widget_vals
@@ -5272,9 +5286,13 @@ class AccountMove(models.Model):
         """Helper used to retrieve the reconciled invoices on this journal entry"""
         return self._get_reconciled_amls().move_id.filtered(lambda move: move.is_invoice(include_receipts=True))
 
-    def _get_all_reconciled_invoice_partials(self):
+    def _get_all_reconciled_invoice_partials(self, include_caba=False):
         self.ensure_one()
-        reconciled_lines = self.line_ids.filtered(lambda line: line.account_id.account_type in ('asset_receivable', 'liability_payable'))
+        reconciled_lines = self.line_ids.filtered(lambda l:
+            l.account_type in ('asset_receivable', 'liability_payable')
+            or include_caba and l.tax_line_id.tax_exigibility == 'on_payment'
+        )
+
         if not reconciled_lines.ids:
             return {}
 
@@ -5763,6 +5781,12 @@ class AccountMove(models.Model):
 
     def open_reconcile_view(self):
         return self.line_ids.open_reconcile_view()
+
+    @api.model
+    def action_open_exchange_items(self, line_ids):
+        action = self.env['ir.actions.act_window']._for_xml_id('account.action_account_moves_all_grouped_matching')
+        action['domain'] = [('id', 'in', line_ids)]
+        return action
 
     def action_open_business_doc(self):
         self.ensure_one()
