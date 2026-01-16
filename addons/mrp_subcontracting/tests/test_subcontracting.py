@@ -1702,3 +1702,33 @@ class TestSubcontractingSerialMassReceipt(TransactionCase):
         third_mo.action_confirm()
         third_serials_wizard = Form.from_action(self.env, third_mo.action_generate_serial())
         self.assertEqual(third_serials_wizard.lot_name, 'TEST0000006')
+
+    def test_subcontract_move_line_linked_to_picking(self):
+        """Test that when we Generate mass serial numbers for a subcontracting order,
+        the move lines are correctly linked to the picking."""
+        warehouse = self.env['stock.warehouse'].search([], limit=1)
+        receipt = self.env['stock.picking'].create({
+            'picking_type_id': warehouse.in_type_id.id,
+            'partner_id': self.subcontractor.id,
+            'move_ids': [Command.create({
+                'product_id': self.finished.id,
+                'product_uom_qty': 3,
+            })],
+        })
+        receipt.action_confirm()
+        action = receipt.move_ids.action_show_subcontract_details()
+        mo = self.env['mrp.production'].browse(action['res_id'])
+
+        self.finished.lot_sequence_id.number_next_actual = 1
+        serials_wizard = Form.from_action(self.env, mo.action_generate_serial())
+        self.assertEqual(serials_wizard.lot_name, '0000001')
+        serials_wizard = serials_wizard.save()
+        serials_wizard.action_generate_serial_numbers()
+        serials_wizard.action_apply()
+        self.assertRecordValues(mo._get_subcontract_move().lot_ids, [
+            {'name': '0000001'},
+            {'name': '0000002'},
+            {'name': '0000003'},
+        ])
+        receipt.button_validate()
+        self.assertEqual(receipt.move_line_ids.lot_id, mo._get_subcontract_move().lot_ids)
