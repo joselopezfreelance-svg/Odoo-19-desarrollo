@@ -67,6 +67,7 @@ export class PosStore extends WithLazyGetterTrap {
         "alert",
         "pos_router",
         "mail.sound_effects",
+        "account_move",
     ];
     constructor({ traps, env, deps }) {
         super({ traps });
@@ -89,6 +90,7 @@ export class PosStore extends WithLazyGetterTrap {
             action,
             pos_router,
             alert,
+            account_move,
         }
     ) {
         this.env = env;
@@ -104,6 +106,7 @@ export class PosStore extends WithLazyGetterTrap {
         this.router = pos_router;
         this.sound = env.services["mail.sound_effects"];
         this.notification = notification;
+        this.invoiceService = account_move;
         this.kitchenPrinters = [];
         this.pushOrderMutex = new Mutex();
         this.router.popStateCallback = this.handleUrlParams.bind(this);
@@ -163,6 +166,28 @@ export class PosStore extends WithLazyGetterTrap {
         });
 
         this.handleQRPaymentLines();
+        if (this.config.download_invoice) {
+            this.data.connectWebSocket(
+                "DOWNLOAD_INVOICE_PDF",
+                this._handleInvoiceDownload.bind(this)
+            );
+        }
+    }
+
+    _handleInvoiceDownload({ order_id, account_move_id }) {
+        const order = this.models["pos.order"].get(order_id);
+        if (order?.uiState.pos_device_identifier != this.device.identifier) {
+            // Download the invoice only on the device that processed the order,
+            // to prevent duplicate downloads across multiple devices
+            return;
+        }
+        this.downloadInvoicePdf(order, account_move_id);
+    }
+
+    async downloadInvoicePdf(order, accountMoveId = order.raw.account_move) {
+        if (order && this.shouldDownloadInvoice(order)) {
+            await this.invoiceService.downloadPdf(accountMoveId);
+        }
     }
 
     handleQRPaymentLines() {
@@ -427,6 +452,13 @@ export class PosStore extends WithLazyGetterTrap {
 
     get company() {
         return this.config.company_id;
+    }
+
+    /**
+     * This method can be overridden to perform checks before starting the invoice download process.
+     */
+    shouldDownloadInvoice(order) {
+        return this.config.canInvoice && this.config.download_invoice;
     }
 
     async processServerData() {
@@ -1354,6 +1386,7 @@ export class PosStore extends WithLazyGetterTrap {
         if (this.config.use_presets && !data["preset_id"]) {
             this.selectPreset(this.config.default_preset_id, order);
         }
+        order.uiState.pos_device_identifier = this.device.identifier;
 
         return order;
     }
