@@ -150,10 +150,30 @@ export class HtmlField extends Component {
     async updateValue(value) {
         this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
         this.isDirty = false;
+        const { resId, resModel } = this.props.record;
+        await this.remapAttachmentsToResource(this.editor.editable, resId, resModel);
         await this.props.record.update({ [this.props.name]: value }).catch(() => {
             this.isDirty = true;
         });
         this.props.record.model.bus.trigger("FIELD_IS_DIRTY", this.isDirty);
+    }
+
+    /**
+     * Attachments that were linked to res_id 0 we update them
+     * when the record have a valid res_id
+     */
+    async remapAttachmentsToResource(content, resId, resModel) {
+        if (!resId) {
+            return;
+        }
+        const attachmentIds = [...content.querySelectorAll('img[src^="/web/image/"]')]
+            .map((img) => img.src.match(/\/web\/image\/(\d+)-/)?.[1])
+            .filter(Boolean)
+            .map((id) => parseInt(id));
+        await this.ormService.write("ir.attachment", attachmentIds, {
+            res_id: resId,
+            res_model: resModel,
+        });
     }
 
     async getEditorContent() {
