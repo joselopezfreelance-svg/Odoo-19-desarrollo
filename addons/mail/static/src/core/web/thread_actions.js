@@ -3,6 +3,7 @@ import { useComponent, useState } from "@odoo/owl";
 
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
+import { GetOpenRecordActionRequest } from "@web/webclient/actions/action_service";
 
 threadActionsRegistry
     .add("mark-all-read", {
@@ -48,14 +49,13 @@ threadActionsRegistry
             component.actionService = useService("action");
         },
         icon: "fa fa-fw fa-expand",
-        name: _t("Open Form View"),
+        name: _t("Open"),
         open(component) {
-            component.actionService.doAction({
-                type: "ir.actions.act_window",
-                res_id: component.thread.id,
-                res_model: component.thread.model,
-                views: [[false, "form"]],
+            const actionRequest = GetOpenRecordActionRequest.getActionRequest({
+                model: component.thread.model,
+                resId: component.thread.id,
             });
+            component.actionService.doAction(actionRequest);
             component.props.chatWindow.close();
         },
         sequence: 40,
