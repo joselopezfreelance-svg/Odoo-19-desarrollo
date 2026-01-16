@@ -751,6 +751,7 @@ class TestUi(HttpCaseWithWebsiteUser):
             'language_ids': [Command.link(lang_en.id), Command.link(lang_fr.id)],
         })
 
+<<<<<<< 50be03dbf9d9b969cd28d1ac586eda690e0b8439
     def test_alt_a_with_foreign_language(self):
         self.add_fr_language_to_website()
         self.start_tour('/', 'alt_a_translation', login='admin')
@@ -760,3 +761,20 @@ class TestUi(HttpCaseWithWebsiteUser):
         # It should go in edit mode if we are not on the FR page even if FR is
         # available
         self.start_tour('/', 'alt_a_edit', login='admin')
+||||||| 2d4502b151c333c4b5575cd09bdede25e42e0b4b
+    def test_header_color_and_undo_redo_issue(self):
+        self.start_tour("/", "undo_redo_header_oriented_issue", login="admin")
+=======
+    def test_header_color_and_undo_redo_issue(self):
+        self.start_tour("/", "undo_redo_header_oriented_issue", login="admin")
+
+    def test_adapt_custom_button_on_drop(self):
+        default_website = self.env.ref('website.default_website')
+        self.env['ir.ui.view'].with_context(website_id=default_website.id).save_snippet(
+            name='Custom Button',
+            arch="""<a class="btn btn-primary o_default_snippet_text s_custom_snippet o_snippet_drop_in_only s_custom_button" href="#" data-bs-original-title="" title="">Button</a>""",
+            thumbnail_url='/website/static/src/img/snippets_thumbs/s_button.svg',
+            snippet_key='s_button',
+            template_key='website.snippets')
+        self.start_tour('/', 'adapt_custom_button_on_drop', login='admin')
+>>>>>>> 889b04dbbf1427bc5f7c3435047b75873a5b09fd
