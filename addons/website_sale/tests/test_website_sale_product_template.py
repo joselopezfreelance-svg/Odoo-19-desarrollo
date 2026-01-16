@@ -6,6 +6,7 @@ from odoo.fields import Command
 from odoo.tests import tagged
 
 from odoo.addons.website_sale.tests.common import MockRequest, WebsiteSaleCommon
+from odoo.tests.common import HttpCase
 
 
 @tagged('post_install', '-at_install')
@@ -97,3 +98,32 @@ class TestWebsiteSaleProductTemplate(WebsiteSaleCommon):
             self.service_product, self.cart.order_line.product_id,
             "All products from archived product templates should be removed from the cart.",
         )
+
+
+@tagged('post_install', '-at_install')
+class TestWebsiteSaleProductHttp(HttpCase):
+
+    def setUp(self):
+        super().setUp()
+        self.user_allow = self.env['res.users'].create({
+            'name': 'Allowed Website User',
+            'login': 'allowed_user',
+            'password': 'allowed_user',
+        })
+
+        self.product = self.env['product.product'].create({
+            'name': 'HTTP Test Product',
+            'list_price': 100.0,
+            'website_published': True,
+        })
+
+    def test_allowed_product_returns_200(self):
+        self.authenticate(
+            self.user_allow.login,
+            self.user_allow.login,
+        )
+
+        response = self.url_open(self.product.website_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.product.name, response.text)
