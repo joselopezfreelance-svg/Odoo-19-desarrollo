@@ -652,3 +652,34 @@ class TestAccountEdiUblCii(TestUblCiiCommon):
         xml_tree = etree.fromstring(xml_content)
         partner_name = xml_tree.find('.//cac:AccountingCustomerParty/cac:Party/cac:PartyName/cbc:Name', self.ubl_namespaces)
         self.assertEqual(partner_name.text, 'partner_a')
+
+    def test_different_fixed_taxes(self):
+        """ Test that the extra base lines are well dispatched regarding their respective taxes"""
+        vidanges_3_5 = self.env['account.tax'].create({'name': '3.5 fixed', 'amount_type': 'fixed', 'amount': 3.5})
+        vidanges_4_5 = self.env['account.tax'].create({'name': '4.5 fixed', 'amount_type': 'fixed', 'amount': 4.5})
+
+        invoice = self._create_invoice(post=True, invoice_line_ids=[
+            Command.create({'price_unit': 20, 'quantity': 2, 'tax_ids': [Command.set(vidanges_3_5.ids)]}),
+            Command.create({'price_unit': 40, 'quantity': 2, 'tax_ids': [Command.set(vidanges_4_5.ids)]}),
+            Command.create({'price_unit': 0, 'quantity': -4, 'tax_ids': [Command.set(vidanges_3_5.ids)]})
+        ])
+
+        xml_content = self.env['account.edi.xml.ubl_bis3']._export_invoice(invoice)[0]
+        xml_tree = etree.fromstring(xml_content)
+        invoice_lines = xml_tree.findall('.//cac:InvoiceLine', self.ubl_namespaces)
+        expected_vals_list = [
+            ('2.0', '40.00', '20.0'),
+            ('2.0', '80.00', '40.0'),
+            ('-4.0', '0.00', '0.0'),
+            ('-2.0', '-7.00', '3.5'),
+            ('2.0', '9.00', '4.5'),
+        ]
+
+        self.assertEqual(len(invoice_lines), len(expected_vals_list))
+        for line, (expected_qty, expected_extension_amount, expected_price_amount) in zip(invoice_lines, expected_vals_list):
+            invoiced_quantity = line.find('.//cbc:InvoicedQuantity', self.ubl_namespaces)
+            line_ext_amount = line.find('.//cbc:LineExtensionAmount', self.ubl_namespaces)
+            price_amount = line.find('.//cac:Price/cbc:PriceAmount', self.ubl_namespaces)
+            self.assertEqual(invoiced_quantity.text, expected_qty)
+            self.assertEqual(line_ext_amount.text, expected_extension_amount)
+            self.assertEqual(price_amount.text, expected_price_amount)
