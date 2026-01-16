@@ -157,7 +157,14 @@ test("Channel member count update after user joined", async () => {
     pyEnv["res.partner"].create({ name: "Harry", user_ids: [userId] });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await contains(".o-discuss-ChannelMemberList h6:text('Offline - 1')");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+    await contains(".o-discuss-ChannelMemberList h6", { text: "Offline - 1" });
+=======
+    await contains(".o-discuss-ChannelMemberList"); // wait for auto-open of this panel
+    await contains(".o-discuss-ChannelMemberList h6", { text: "Offline - 1" });
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await click("[title='Invite People']");
     await click(".o-discuss-ChannelInvitation-selectable:has(:text('Harry'))");
     await click(".o-discuss-ChannelInvitation [title='Invite']:enabled");

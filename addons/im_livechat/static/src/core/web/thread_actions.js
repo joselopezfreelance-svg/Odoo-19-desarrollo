@@ -18,8 +18,18 @@ registerThreadAction("livechat-info", {
     actionPanelOpen: ({ store }) => {
         store.discuss.isLivechatInfoPanelOpenByDefault = true;
     },
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     actionPanelClose: ({ store }) => {
         store.discuss.isLivechatInfoPanelOpenByDefault = false;
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+    close: ({ store }) => {
+        store.discuss.isLivechatInfoPanelOpenByDefault = false;
+=======
+    close: ({ action, store }) => {
+        if (action.condition) {
+            store.discuss.isLivechatInfoPanelOpenByDefault = false;
+        }
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     },
     sequence: 10,
     sequenceGroup: 7,

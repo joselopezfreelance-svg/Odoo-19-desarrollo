@@ -32,8 +32,17 @@ test("Can invite people from member panel", async () => {
     });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Invite People']");
     await contains(".o-mail-ActionPanel-header:text('Invite people')");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+    await click(".o-mail-DiscussContent-header button[title='Invite People']");
+    await contains(".o-discuss-ChannelInvitation");
+=======
+    await contains(".o-discuss-ChannelMemberList"); // wait for auto-open of this panel
+    await click(".o-mail-DiscussContent-header button[title='Invite People']");
+    await contains(".o-discuss-ChannelInvitation");
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
 });
 
 test("can invite users in channel from chat window", async () => {
@@ -85,7 +94,14 @@ test("should be able to search for a new user to invite from an existing chat", 
     });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Invite People']");
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+    await click(".o-mail-DiscussContent-header button[title='Invite People']");
+=======
+    await contains(".o-discuss-ChannelMemberList"); // wait for auto-open of this panel
+    await click(".o-mail-DiscussContent-header button[title='Invite People']");
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
     await insertText(".o-discuss-ChannelInvitation-search", "TestPartner2");
     await contains(".o-discuss-ChannelInvitation-selectable:has(:text('TestPartner2'))");
 });
@@ -107,6 +123,7 @@ test("Invitation form should display channel group restriction", async () => {
     });
     await start();
     await openDiscuss(channelId);
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     await click("button[title='Invite People']");
     await contains(
         ".o-discuss-ChannelInvitation div:text('Access restricted to group \"testGroup\"')",
@@ -114,6 +131,20 @@ test("Invitation form should display channel group restriction", async () => {
             after: ["button .fa.fa-copy"],
         }
     );
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+    await click(".o-mail-DiscussContent-header button[title='Invite People']");
+    await contains(".o-discuss-ChannelInvitation div", {
+        text: 'Access restricted to group "testGroup"',
+        after: ["button .fa.fa-copy"],
+    });
+=======
+    await contains(".o-discuss-ChannelMemberList"); // wait for auto-open of this panel
+    await click(".o-mail-DiscussContent-header button[title='Invite People']");
+    await contains(".o-discuss-ChannelInvitation div", {
+        text: 'Access restricted to group "testGroup"',
+        after: ["button .fa.fa-copy"],
+    });
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
 });
 
 test("should be able to create a new group chat from an existing chat", async () => {

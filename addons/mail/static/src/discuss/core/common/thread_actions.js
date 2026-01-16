@@ -187,8 +187,50 @@ registerThreadAction("invite-people", {
     },
 });
 registerThreadAction("member-list", {
+<<<<<<< f8949f3456b71227d730c51ea033b4df3e9ba600
     actionPanelClose: ({ owner, store }) => {
         if (owner.env.inDiscussApp) {
+||||||| 15160b2ce4efb2cf25d138eafd6c80cf8afe4a40
+    actionPanelComponent: ChannelMemberList,
+    actionPanelComponentProps: ({ owner }) => ({
+        openChannelInvitePanel({ keepPrevious } = {}) {
+            owner.threadActions.actions
+                .find(({ id }) => id === "invite-people")
+                ?.open({ keepPrevious });
+        },
+    }),
+    condition: ({ owner, thread }) =>
+        thread?.hasMemberList &&
+        (!owner.props.chatWindow || owner.props.chatWindow.isOpen) &&
+        !owner.isDiscussSidebarChannelActions,
+    panelOuterClass: "o-discuss-ChannelMemberList bg-inherit",
+    icon: "oi oi-fw oi-users",
+    name: _t("Members"),
+    close: ({ owner, store }) => {
+        if (owner.env.inDiscussApp) {
+=======
+    actionPanelComponent: ChannelMemberList,
+    actionPanelComponentProps: ({ owner }) => ({
+        openChannelInvitePanel({ keepPrevious } = {}) {
+            owner.threadActions.actions
+                .find(({ id }) => id === "invite-people")
+                ?.open({ keepPrevious });
+        },
+    }),
+    condition: ({ owner, thread }) =>
+        thread?.hasMemberList &&
+        (!owner.props.chatWindow || owner.props.chatWindow.isOpen) &&
+        !owner.isDiscussSidebarChannelActions,
+    panelOuterClass: "o-discuss-ChannelMemberList bg-inherit",
+    icon: "oi oi-fw oi-users",
+    name: _t("Members"),
+    close: ({ action, nextActiveAction, owner, store }) => {
+        if (
+            action.condition &&
+            owner.env.inDiscussApp &&
+            store.discuss?.shouldDisableMemberPanelAutoOpenFromClose(nextActiveAction)
+        ) {
+>>>>>>> 5ec3827dc950492fde769c5474325914d44ec5a7
             store.discuss.isMemberPanelOpenByDefault = false;
         }
     },
