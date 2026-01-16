@@ -284,7 +284,9 @@ export class PosStore extends WithLazyGetterTrap {
         if (!user) {
             return;
         }
-
+        if (!user._role) {
+            this.user._role = this.user.raw.role;
+        }
         this.cashier = user;
         this._storeConnectedCashier(user);
     }
