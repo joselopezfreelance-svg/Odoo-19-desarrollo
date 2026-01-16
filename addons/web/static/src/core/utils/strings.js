@@ -165,3 +165,13 @@ export function hashCode(...strings) {
     // hexadecimal string
     return (hash + 16 ** 8).toString(16).slice(-8);
 }
+
+/**
+ * Generates a string ID.
+ *
+ * @param {string} prefix
+ * @returns {string}
+ */
+export function generateHTMLId(prefix = "o") {
+    return `${prefix}${Math.random().toString(36).substring(2, 15)}`;
+}
