@@ -37,7 +37,7 @@ class AccountEdiDocument(models.Model):
     # == Not stored fields ==
     name = fields.Char(related='attachment_id.name')
     edi_format_name = fields.Char(string='Format Name', related='edi_format_id.name')
-    edi_content = fields.Binary(compute='_compute_edi_content', compute_sudo=True)
+    edi_content = fields.Binary(compute='_compute_edi_content')
 
     _sql_constraints = [
         (
@@ -49,6 +49,9 @@ class AccountEdiDocument(models.Model):
 
     @api.depends('move_id', 'error', 'state')
     def _compute_edi_content(self):
+        if not self.env.user.has_group('account.group_account_invoice'):
+            self.edi_content = b''
+            return
         for doc in self:
             res = b''
             if doc.state in ('to_send', 'to_cancel'):
