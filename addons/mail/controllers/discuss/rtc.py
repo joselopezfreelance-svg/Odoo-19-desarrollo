@@ -8,7 +8,27 @@ from odoo.http import Controller, request, route
 from odoo.http.stream import STATIC_CACHE
 from odoo.tools import file_open
 
-from odoo.addons.mail.tools.discuss import Store, add_guest_to_context
+from odoo.addons.mail.tools.discuss import Store, add_guest_to_context, get_derived_sfu_key
+from odoo.addons.mail.tools.jwt import verify, Algorithm
+
+
+def _check_jwt(request, channel):
+    if not channel:
+        raise NotFound()
+    auth_header = request.httprequest.headers.get("Authorization")
+    if not auth_header:
+        raise NotFound()
+    try:
+        jwt = auth_header.split(" ")[1]
+    except IndexError:
+        raise NotFound()
+    if not jwt:
+        raise NotFound()
+    sfu_key = get_derived_sfu_key(request.env, channel.id)
+    try:
+        return verify(jwt, sfu_key, algorithm=Algorithm.HS256)
+    except ValueError:
+        raise NotFound()
 
 
 class RtcController(Controller):
@@ -147,3 +167,51 @@ class RtcController(Controller):
             fields_params={"added": rtc_updates[0], "removed": rtc_updates[1]},
         )
         return store.get_result()
+
+    def _get_recording_destination(self, call_history_id):
+        """Save the recording, to be overriden by (cloud) storage modules"""
+        return ""
+
+    @route(
+        '/mail/rtc/recording/<model("discuss.call.history"):call_history>/transcription',
+        type="http",
+        auth="public",
+        methods=["POST"],
+        cors="*",
+        csrf=False,
+    )
+    def transcription(self, call_history):
+        _check_jwt(request, call_history.channel_id)
+        file_data = request.httprequest.get_data()
+        if not file_data:
+            return request.make_response("No file data received", status=400)
+        content_type = request.httprequest.content_type or "audio/ogg"
+        ext = content_type.split("/")[-1]
+        request.env["ir.attachment"].sudo().create({
+            "name": f"transcription_{call_history.id}.{ext}",
+            "type": "binary",
+            "raw": file_data,
+            "res_model": "discuss.channel",
+            "res_id": call_history.channel_id.id,
+            # TODO: may need to check mimetype for safety,
+            # but it's a route only used by the SFU and requires
+            # a shared secret for authentication (JWT with derived key)
+            "mimetype": content_type,
+        })
+        return request.make_response("OK", status=200)
+
+    @route(
+        '/mail/rtc/recording/<model("discuss.call.history"):call_history>/routing',
+        type="http",
+        auth="public",
+        cors="*",
+    )
+    def get_routing(self, call_history):
+        _check_jwt(request, call_history.channel_id)
+        url = self._get_recording_destination(call_history)
+        return request.make_json_response(
+            {
+                "destination": url,
+            },
+            status=200,
+        )
