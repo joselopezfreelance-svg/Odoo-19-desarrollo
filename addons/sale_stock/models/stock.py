@@ -89,6 +89,17 @@ class StockMove(models.Model):
         distinct_fields.append('sale_line_id')
         return distinct_fields
 
+    @api.model
+    def _prepare_merge_move_defaults(self, transfer):
+        defaults = super()._prepare_merge_move_defaults(transfer)
+        defaults['sale_line_id'] = self.sale_line_id.id
+        return defaults
+
+    def _is_mergeable(self, move):
+        if self.sale_line_id != move.sale_line_id:
+            return False
+        return super()._is_mergeable(move)
+
     def _get_related_invoices(self):
         """ Overridden from stock_account to return the customer invoices
         related to this stock move.
@@ -186,7 +197,8 @@ class StockPicking(models.Model):
         for picking in self:
             # picking and move should have a link to the SO to see the picking on the stat button.
             # This will filter the move chain to the delivery moves only.
-            picking.sale_id = picking.move_ids.sale_line_id.order_id
+            sales_orders = picking.move_ids.sale_line_id.order_id
+            picking.sale_id = sales_orders and sales_orders[0]
 
     @api.depends('move_ids.sale_line_id')
     def _compute_move_type(self):
