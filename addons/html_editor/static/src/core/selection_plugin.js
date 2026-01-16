@@ -477,9 +477,15 @@ export class SelectionPlugin extends Plugin {
                           : null,
                   })
                 : null;
+        const selectionIsStillValid =
+            this.activeSelection.anchorNode.isConnected &&
+            (!this.activeSelection.anchorNode ||
+                nodeSize(this.activeSelection.anchorNode) >= this.activeSelection.anchorOffset) &&
+            (!this.activeSelection.focusNode ||
+                nodeSize(this.activeSelection.focusNode) >= this.activeSelection.focusOffset);
         if (documentSelectionIsInEditable) {
             this.activeSelection = this.makeActiveSelection(selection);
-        } else if (!this.activeSelection.anchorNode.isConnected) {
+        } else if (!selectionIsStillValid) {
             this.activeSelection = this.makeActiveSelection();
         }
         let { anchorNode, anchorOffset, focusNode, focusOffset, isCollapsed, direction } =
@@ -1015,7 +1021,10 @@ export class SelectionPlugin extends Plugin {
 
         const closestNonEditable = (node) => closestElement(node, (el) => !el.isContentEditable);
         // If selection includes a non-editable element, focusing editor will move cursor to different position.
-        if (!closestNonEditable(editableSelection.anchorNode) && !closestNonEditable(editableSelection.focusNode)) {
+        if (
+            !closestNonEditable(editableSelection.anchorNode) &&
+            !closestNonEditable(editableSelection.focusNode)
+        ) {
             // Manualy focusing the editable is necessary to avoid some non-deterministic error in the HOOT unit tests.
             this.editable.focus({ preventScroll: true });
         }
