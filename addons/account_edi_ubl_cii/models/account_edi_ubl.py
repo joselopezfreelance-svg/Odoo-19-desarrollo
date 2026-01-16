@@ -140,9 +140,16 @@ class AccountEdiUBL(models.AbstractModel):
             target_base_line.setdefault('_aggregated_quantity', 0.0)
             target_base_line['_aggregated_quantity'] += base_line['quantity']
 
+        def grouping_function(base_line):
+            if base_line.get('_removed_tax_data'):
+                return {'tax_ids': base_line['_removed_tax_data']['tax']}
+            else:
+                return {}
+
         extra_base_lines = AccountTax._turn_removed_taxes_into_new_base_lines(
             base_lines=new_base_lines,
             company=company,
+            grouping_function=grouping_function,
             aggregate_function=aggregate_function,
         )
 
