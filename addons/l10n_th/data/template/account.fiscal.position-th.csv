@@ -1,0 +1,6 @@
+"id","name","auto_apply","country_id"
+"l10n_th_fiscal_position_domestic_company","Domestic Company","1","base.th"
+"l10n_th_fiscal_position_domestic_individual","Domestic Individual","1","base.th"
+"l10n_th_fiscal_position_foreign_entity","Foreign Entity","1","base.th"
+"l10n_th_fiscal_position_foreign_individual","Foreign Individual","1","base.th"
+"l10n_th_fiscal_position_government_entity","Government Entity","1","base.th"
