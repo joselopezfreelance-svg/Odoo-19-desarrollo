@@ -146,7 +146,7 @@ class TestHrContractCalendarCommon(common.TransactionCase):
             },
         ])
         cls.env.user.company_id = cls.company_A
-        cls.calendar_35h, cls.calendar_28h, cls.calendar_35h_night = cls.env['resource.calendar'].create([
+        cls.calendar_35h, cls.calendar_28h, cls.calendar_35h_night, cls.sunday_morning_calendar, cls.sunday_afternoon_calendar = cls.env['resource.calendar'].create([
             {
                 'tz': "Europe/Brussels",
                 'name': '35h calendar',
@@ -196,6 +196,20 @@ class TestHrContractCalendarCommon(common.TransactionCase):
                     (0, 0, {'name': 'Wednesday Evening', 'dayofweek': '2', 'hour_from': 15, 'hour_to': 22, 'day_period': 'afternoon'}),
                     (0, 0, {'name': 'Thursday Evening', 'dayofweek': '3', 'hour_from': 15, 'hour_to': 22, 'day_period': 'afternoon'}),
                     (0, 0, {'name': 'Friday Evening', 'dayofweek': '4', 'hour_from': 15, 'hour_to': 22, 'day_period': 'afternoon'}),
+                ],
+            },
+            {
+                "tz": "Asia/Ashgabat",
+                "name": "Sunday Morning Calendar",
+                "attendance_ids": [
+                    (0, 0, {"name": "Sunday Morning", "dayofweek": "6", "hour_from": 0, "hour_to": 8, "day_period": "morning"}),
+                ],
+            },
+            {
+                "tz": "America/Los_Angeles",
+                "name": "Sunday Afternoon Calendar",
+                "attendance_ids": [
+                    (0, 0, {"name": "Sunday Afternoon", "dayofweek": "6", "hour_from": 8, "hour_to": 17, "day_period": "afternoon"}),
                 ],
             },
         ])
