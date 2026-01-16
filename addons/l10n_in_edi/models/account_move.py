@@ -327,6 +327,15 @@ class AccountMove(models.Model):
             "CnlRsn": self.l10n_in_edi_cancel_reason,
             "CnlRem": self.l10n_in_edi_cancel_remarks,
         }
+        request_json_dump = json.dumps(cancel_json)
+        request_json_name = "%s_cancel_request.json" % (self.name.replace("/", "_"))
+        request_attachment = self.env['ir.attachment'].create({
+            'name': request_json_name,
+            'raw': request_json_dump.encode(),
+            'res_model': self._name,
+            'res_id': self.id,
+            'mimetype': 'application/json',
+        })
         response = self._l10n_in_edi_connect_to_server(url_end_point='cancel', json_payload=cancel_json)
         # Creating a lambda function so it fetches the odoobot id only when needed
         _get_odoobot_id = (
@@ -362,6 +371,7 @@ class AccountMove(models.Model):
         if "error" not in response:
             json_dump = json.dumps(response.get('data', {}))
             json_name = "%s_cancel_einvoice.json" % (self.name.replace("/", "_"))
+            attachment = None
             if json_dump:
                 attachment = self.env['ir.attachment'].create({
                     'name': json_name,
@@ -376,7 +386,7 @@ class AccountMove(models.Model):
                 "Cancellation Reason: %(reason)s and Cancellation Remark: %(remark)s",
                 reason=EDI_CANCEL_REASON[self.l10n_in_edi_cancel_reason],
                 remark=self.l10n_in_edi_cancel_remarks
-            ))
+            ), attachment_ids=[request_attachment.id, attachment.id] if attachment else [request_attachment.id])
             self.l10n_in_edi_status = 'cancelled'
             self.button_cancel()
         if self._can_commit():

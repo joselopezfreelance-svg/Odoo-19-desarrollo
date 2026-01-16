@@ -79,15 +79,16 @@ class L10nInEwaybill(models.Model):
         self.ensure_one()
         self._log_retry_message_on_generate()
         self._lock_ewaybill()
+        json_payload = self._ewaybill_generate_irn_json()
         try:
-            response = self._ewaybill_generate_by_irn(self._ewaybill_generate_irn_json())
+            response = self._ewaybill_generate_by_irn(json_payload)
         except EWayBillError as error:
             self._handle_error(error)
             return False
         self._handle_internal_warning_if_present(response)  # In case of error 604
         response_data = response.get('data', {})
         name = response_data.get('EwbNo')
-        self._create_and_post_response_attachment(name, response)
+        self._create_and_post_response_attachment(name, response, request_json=json_payload)
         # Note: response keys are different then the direct one
         self._write_successfully_response({
             'name': name,

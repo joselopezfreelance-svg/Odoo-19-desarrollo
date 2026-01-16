@@ -1,3 +1,5 @@
+import json
+
 from odoo import api, fields, models
 
 
@@ -63,3 +65,26 @@ class AccountMoveSend(models.AbstractModel):
                     invoice.write({'invoice_pdf_report_file': False})
                 if self._can_commit():
                     self.env.cr.commit()
+
+    def _hook_if_success(self, moves_data, from_cron=False):
+        # EXTENDS 'account'
+        super()._hook_if_success(moves_data, from_cron=from_cron)
+        for move, move_data in moves_data.items():
+            if 'in_edi_send' in move_data['extra_edis'] and move.l10n_in_edi_status == 'sent':
+                generate_json = move._l10n_in_edi_generate_invoice_json()
+                json_dump = json.dumps(generate_json)
+                json_name = "%s_request.json" % (move.name.replace("/", "_"))
+                request_attachment = self.env["ir.attachment"].create({
+                    'name': json_name,
+                    'raw': json_dump.encode(),
+                    'res_model': move._name,
+                    'res_id': move.id,
+                    'mimetype': 'application/json',
+                })
+                attachments = [request_attachment.id]
+                if response_attachment := move.l10n_in_edi_attachment_id:
+                    attachments.append(response_attachment.id)
+                move.message_post(
+                    body=self.env._("E-Invoice sent successfully."),
+                    attachment_ids=attachments
+                )

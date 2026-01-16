@@ -464,23 +464,31 @@ class L10nInEwaybill(models.Model):
             blocking_level = 'warning'
         self._write_error(error_message, blocking_level)
 
-    def _create_and_post_response_attachment(self, ewb_name, response, is_cancel=False):
-        if not is_cancel:
-            name = f'ewaybill_{ewb_name}.json'
-        else:
-            name = f'ewaybill_{ewb_name}_cancel.json'
-        attachment = self.env['ir.attachment'].create({
-            'name': name,
-            'mimetype': 'application/json',
-            'raw': json.dumps(response),
-            'res_model': self._name,
-            'res_id': self.id,
-            'res_field': 'attachment_file',
-            'company_id': self.company_id.id
-        })
+    def _create_and_post_response_attachment(self, ewb_name, response, is_cancel=False, request_json=None):
+        def _create_attachment_vals(name, raw_data, res_field=None):
+            vals = {
+                'name': name,
+                'mimetype': 'application/json',
+                'raw': json.dumps(raw_data),
+                'res_model': self._name,
+                'res_id': self.id,
+                'res_field': res_field,
+                'company_id': self.company_id.id
+            }
+            return vals
+
+        attachment_vals_list = []
+        if request_json:
+            request_type = 'cancel_request' if is_cancel else 'request'
+            request_name = f'ewaybill_{ewb_name}_{request_type}.json'
+            attachment_vals_list.append(_create_attachment_vals(request_name, request_json))
+        name = f'ewaybill_{ewb_name}_cancel.json' if is_cancel else f'ewaybill_{ewb_name}.json'
+        attachment_vals_list.append(_create_attachment_vals(name, response, res_field='attachment_file'))
+        attachments = self.env['ir.attachment'].create(attachment_vals_list)
         self.message_post(
             author_id=self.env.ref('base.partner_root').id,
-            attachment_ids=attachment.ids
+            attachment_ids=attachments.ids,
+            body=self.env._("E-waybill has been successfully %s.", 'cancelled' if is_cancel else 'sent')
         )
 
     def _ewaybill_cancel(self):
@@ -504,7 +512,8 @@ class L10nInEwaybill(models.Model):
         self._create_and_post_response_attachment(
             ewb_name=self.name,
             response=response,
-            is_cancel=True
+            is_cancel=True,
+            request_json=cancel_json
         )
         self._write_successfully_response({'state': 'cancel'})
         self.env.cr.commit()
@@ -520,15 +529,16 @@ class L10nInEwaybill(models.Model):
         self._log_retry_message_on_generate()
         ewb_api = EWayBillApi(self.company_id)
         self._lock_ewaybill()
+        json_payload = self._ewaybill_generate_direct_json()
         try:
-            response = ewb_api._ewaybill_generate(self._ewaybill_generate_direct_json())
+            response = ewb_api._ewaybill_generate(json_payload)
         except EWayBillError as error:
             self._handle_error(error)
             return False
         self._handle_internal_warning_if_present(response)  # In case of error 604
         response_data = response.get('data', {})
         name = response_data.get('ewayBillNo')
-        self._create_and_post_response_attachment(name, response)
+        self._create_and_post_response_attachment(name, response, request_json=json_payload)
         self._write_successfully_response({
             'name': name,
             'state': 'generated',
