@@ -100,8 +100,13 @@ registerMessageAction("forward", {
 });
 
 registerMessageAction("pin", {
-    condition: ({ message, store, thread }) =>
-        !message.pinned_at && store.self_user && message.thread && thread?.model !== "mail.box",
+    condition: ({ channel, message, store, thread }) =>
+        !message.pinned_at &&
+        store.self_user &&
+        message.thread &&
+        thread?.model !== "mail.box" &&
+        (!channel?.is_readonly ||
+            ["admin", "owner"].includes(channel?.self_member_id?.channel_role)),
     icon: "fa fa-thumb-tack",
     name: _t("Pin"),
     onSelected: ({ message }) => (message.channel_id || message.thread).messagePin(message),
@@ -109,8 +114,13 @@ registerMessageAction("pin", {
 });
 
 registerMessageAction("unpin", {
-    condition: ({ message, store, thread }) =>
-        message.pinned_at && store.self_user && message.thread && thread?.model !== "mail.box",
+    condition: ({ channel, message, store, thread }) =>
+        message.pinned_at &&
+        store.self_user &&
+        message.thread &&
+        thread?.model !== "mail.box" &&
+        (!channel?.is_readonly ||
+            ["admin", "owner"].includes(channel?.self_member_id?.channel_role)),
     icon: "fa fa-thumb-tack",
     name: _t("Unpin"),
     onSelected: ({ message }) => (message.channel_id || message.thread).messageUnpin(message),

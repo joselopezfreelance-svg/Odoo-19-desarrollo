@@ -57,7 +57,55 @@ test("can create a new channel", async () => {
         ["channel_id", "=", channelId],
         ["partner_id", "=", serverState.partnerId],
     ]);
-    await waitStoreFetch([["/discuss/create_channel", { name: "abc" }]], {
+    await waitStoreFetch([["/discuss/create_channel", { name: "abc", readonly: false }]], {
+        stepsAfter: [
+            `/discuss/channel/messages - ${JSON.stringify({
+                channel_id: channelId,
+                fetch_params: { limit: 60, around: selfMember.new_message_separator },
+            })}`,
+            `/discuss/channel/members - ${JSON.stringify({
+                channel_id: channelId,
+                known_member_ids: [selfMember.id],
+            })}`,
+        ],
+    });
+});
+
+test("can create a readonly channel", async () => {
+    const pyEnv = await startServer();
+    onRpcBefore((route, args) => {
+        if (
+            (route.startsWith("/mail") || route.startsWith("/discuss")) &&
+            !STORE_FETCH_ROUTES.includes(route)
+        ) {
+            expect.step(`${route} - ${JSON.stringify(args)}`);
+        }
+    });
+    listenStoreFetch(undefined, { logParams: ["/discuss/create_channel"] });
+    await start();
+    await openDiscuss();
+    await waitStoreFetch([
+        "failures",
+        "systray_get_activities",
+        "init_messaging",
+        "channels_as_member",
+    ]);
+    await contains(".o-mail-Discuss");
+    await contains(".o-mail-DiscussSidebarChannel-itemName:text('abc')", { count: 0 });
+    await click("input[placeholder='Search conversations']");
+    await expect.waitForSteps([`/discuss/search - {"term":""}`]);
+    await click("a:text('Create Channel')");
+    await insertText("input[placeholder='Channel name']", "abc");
+    await click("input[type='checkbox'][name='readonly']");
+    await triggerHotkey("Enter");
+    await contains(".o-mail-DiscussSidebarChannel-itemName:text('abc')");
+    await contains(".o-mail-Message", { count: 0 });
+    const [channelId] = pyEnv["discuss.channel"].search([["name", "=", "abc"]]);
+    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+        ["channel_id", "=", channelId],
+        ["partner_id", "=", serverState.partnerId],
+    ]);
+    await waitStoreFetch([["/discuss/create_channel", { name: "abc", readonly: true }]], {
         stepsAfter: [
             `/discuss/channel/messages - ${JSON.stringify({
                 channel_id: channelId,

@@ -431,6 +431,8 @@ class DiscussChannelMember(models.Model):
 
     def _rtc_join_call(self, store: Store = None, check_rtc_session_ids=None, camera=False):
         self.ensure_one()
+        if self.channel_id.is_readonly:
+            raise UserError(self.env._("You cannot join a call in a readonly channel."))
         session_domain = []
         if self.partner_id:
             session_domain = [("partner_id", "=", self.partner_id.id)]

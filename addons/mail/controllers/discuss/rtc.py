@@ -67,7 +67,7 @@ class RtcController(Controller):
         :param int channel_id: id of the channel to join
         """
         channel = request.env["discuss.channel"].search([("id", "=", channel_id)])
-        if not channel:
+        if not channel or channel.is_readonly:
             raise request.not_found()
         member = channel._find_or_create_member_for_self()
         if not member:
