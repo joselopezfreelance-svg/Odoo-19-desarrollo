@@ -298,6 +298,36 @@ export function bootstrapToTable(element) {
                 (column) => column.className && column.className.match(RE_COL_MATCH)
             );
 
+            // Find the first md class
+            const hasMdClass = bootstrapColumns.some((col) =>
+                [...col.classList].some((cls) => cls.startsWith("col-md-"))
+            );
+            const isNonMdResponsiveRegex = /^col-(sm|lg|xl|xxl)(?:-(\d+|auto))?$/;
+            if (hasMdClass) {
+                // If col-md-x class was found we remove every basic and responsive
+                // class to keep only col-md classes
+                bootstrapColumns.forEach((col) => {
+                    const toRemove = [...col.classList].filter((cls) => {
+                        const isBasic = /^col(-(\d+|auto))?$/.test(cls);
+                        const isNonMdResponsive = isNonMdResponsiveRegex.test(cls);
+                        return isBasic || isNonMdResponsive;
+                    });
+                    col.classList.remove(...toRemove);
+                    if (![...col.classList].some((c) => c.startsWith("col-md-"))) {
+                        col.classList.add("col-md-12");
+                    }
+                });
+            } else {
+                // otherwise we remove all responsive classes and keep only
+                // col-x classes.
+                bootstrapColumns.forEach((col) => {
+                    const toRemove = [...col.classList].filter((cls) =>
+                        isNonMdResponsiveRegex.test(cls)
+                    );
+                    col.classList.remove(...toRemove);
+                });
+            }
+
             // 1. Replace generic "col" classes with specific "col-n", computed
             //    by sharing the available space between them.
             const flexColumns = bootstrapColumns.filter(
@@ -329,6 +359,62 @@ export function bootstrapToTable(element) {
                 }
                 columnIndex++;
             }
+
+            const basicOffsetRegex = /^offset-(\d+)$/;
+            const mdOffsetRegex = /^offset-md-(\d+)$/;
+            const otherResponsiveOffsetRegex = /^offset-(sm|lg|xl|xxl)-(\d+)$/;
+
+            for (const bootstrapColumn of [...bootstrapColumns]) {
+                let finalOffsetSize = null;
+                const classesToRemove = [];
+                // Analyze current offsets on this column
+                // If the row hasMdClass, we enforce md-offsets by
+                // preserving 'offset-md-*', converting basic 'offset-*'
+                // to 'offset-md-*' and removing all other responsive
+                // offsets (sm, lg, etc.). Otherwise, we only respect
+                // basic 'offset-*' and strip out any responsive offsets.
+                for (const cls of bootstrapColumn.classList) {
+                    if (hasMdClass) {
+                        const mdMatch = cls.match(mdOffsetRegex);
+                        if (mdMatch) {
+                            finalOffsetSize = `md-${mdMatch[1]}`;
+                            continue;
+                        }
+                        const basicMatch = cls.match(basicOffsetRegex);
+                        if (basicMatch) {
+                            if (!finalOffsetSize) {
+                                finalOffsetSize = `md-${basicMatch[1]}`;
+                            }
+                            classesToRemove.push(cls);
+                            continue;
+                        }
+                        if (otherResponsiveOffsetRegex.test(cls)) {
+                            classesToRemove.push(cls);
+                        }
+                    } else {
+                        const basicMatch = cls.match(basicOffsetRegex);
+                        if (basicMatch) {
+                            finalOffsetSize = basicMatch[1]; // e.g. "2"
+                            continue;
+                        }
+                        if (cls.startsWith("offset-") && !basicMatch) {
+                            classesToRemove.push(cls);
+                        }
+                    }
+                }
+                if (classesToRemove.length) {
+                    bootstrapColumn.classList.remove(...classesToRemove);
+                }
+                if (finalOffsetSize) {
+                    const newColumn = document.createElement("div");
+                    newColumn.classList.add(`col-${finalOffsetSize}`);
+                    bootstrapColumn.before(newColumn);
+                    bootstrapColumns.splice(columnIndex, 0, newColumn);
+                    columnIndex++;
+                }
+                columnIndex++;
+            }
+
             let grid = _createColumnGrid();
             let gridIndex = 0;
             let currentRow = tr.cloneNode();
