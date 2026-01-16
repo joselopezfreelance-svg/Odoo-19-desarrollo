@@ -64,3 +64,13 @@ test("getSubCategories and selectCategory", async () => {
     store.config.self_ordering_mode = "mobile";
     expect(comp.getSubCategories()).toHaveLength(0);
 });
+
+test("getProducts", async () => {
+    const store = await setupSelfPosEnv();
+    const models = store.models;
+    const comp = await mountWithCleanup(ProductListPage, {});
+    const foodCatg = models["pos.category"].get(3);
+    const productsCatg4 = comp.getProducts(foodCatg);
+
+    expect(productsCatg4.map((p) => p.id)).toEqual([13, 14, 12]);
+});
