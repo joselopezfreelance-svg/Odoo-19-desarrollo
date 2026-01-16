@@ -1810,6 +1810,9 @@ Please change the quantity done or the rounding precision in your settings.""",
         return self._should_bypass_reservation() or self.picking_type_id.reservation_method == 'at_confirm' or (self.reservation_date and self.reservation_date <= fields.Date.today())
 
     def _filtered_for_assign(self):
+        # Return moves should be auto-assigned when confirmed
+        if self.origin_returned_move_id:
+            return self
         return self.filtered(lambda move: move.state in ('confirmed', 'partially_available') and move._should_assign_at_confirm())
 
     def _get_picked_quantity(self):
