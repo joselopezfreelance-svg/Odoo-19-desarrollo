@@ -427,19 +427,16 @@ test("No rpc call if “previewableWebsiteConfig” action is undone", async () 
 });
 
 test("theme background image is properly set", async () => {
-    const base64Image =
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYIIA" +
-        "A".repeat(1000);
-
+    const attachmentSrc = "/web/image/test";
     // Using historyImageSrc to avoid mocking the gallery dialog
     patchWithCleanup(CustomizeBodyBgTypeAction.prototype, {
         async load(editingElement) {
-            editingElement.historyImageSrc = { src: base64Image };
+            editingElement.historyImageSrc = attachmentSrc;
             super.load(editingElement);
         },
         apply(params) {
             params.loadResult = {
-                imageSrc: base64Image,
+                imageSrc: attachmentSrc,
                 oldImageSrc: "",
                 oldValue: "'image'",
             };
@@ -451,7 +448,7 @@ test("theme background image is properly set", async () => {
         _name = "web_editor.assets";
         make_scss_customization(location, changes) {
             expect(
-                changes["body-image"].includes(base64Image) &&
+                changes["body-image"].includes(attachmentSrc) &&
                     changes["body-image-type"].includes("image")
             ).toBe(true);
             expect.step("scss_customization");
@@ -478,6 +475,64 @@ test("theme background image is properly set", async () => {
     ).click();
     await animationFrame();
     await expect.verifySteps(["scss_customization", "bundle_reload"]);
+});
+
+test("normalizeBodyBackgroundImage converts body-image variable before save", async () => {
+    const base64Image =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYIIA" +
+        "A".repeat(1000);
+    const base64Data = base64Image.split("base64,")[1];
+    const attachmentSrc = "/web/image/test";
+    let scssChanges;
+
+    onRpc("/html_editor/attachment/add_data", async (request) => {
+        expect.step("attachment_add_data");
+        const { params } = await request.json();
+        expect(params.data).toBe(base64Data);
+        expect(params.is_image).toBe(true);
+        return { image_src: attachmentSrc };
+    });
+
+    class WebEditorAssets extends models.Model {
+        _name = "web_editor.assets";
+        make_scss_customization(location, changes) {
+            scssChanges = changes;
+            expect(location).toBe("/website/static/src/scss/options/user_values.scss");
+            expect.step("scss_customization");
+        }
+    }
+    defineModels([WebEditorAssets]);
+
+    onRpc("/website/theme_customize_bundle_reload", async () => {
+        expect.step("bundle_reload");
+        return {};
+    });
+
+    onRpc("ir.ui.view", "save", () => {
+        expect.step("websiteSave");
+        return true;
+    });
+
+    const { getEditor } = await setupWebsiteBuilder("<div>content</div>", {
+        styleContent: `
+            :root {
+                --body-image: '${base64Image}';
+            }
+        `,
+    });
+
+    getEditor().editable.querySelector("#wrap").classList.add("o_dirty");
+    await contains(".o-snippets-top-actions [data-action='save']").click();
+    await animationFrame();
+
+    expect(scssChanges["body-image"]).toBe(`'${attachmentSrc}'`);
+    expect(scssChanges["body-image-type"]).toBe("'image'");
+    expect.verifySteps([
+        "attachment_add_data",
+        "scss_customization",
+        "bundle_reload",
+        "websiteSave",
+    ]);
 });
 
 test("BuilderButton with action “templatePreviewableWebsiteConfig”", async () => {
