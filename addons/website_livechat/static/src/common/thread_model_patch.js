@@ -5,6 +5,7 @@ import { patch } from "@web/core/utils/patch";
 patch(Thread.prototype, {
     setup() {
         super.setup(...arguments);
+        this.livechat_lang_id = fields.One("res.lang");
         this.livechat_visitor_id = fields.One("website.visitor");
     },
 });

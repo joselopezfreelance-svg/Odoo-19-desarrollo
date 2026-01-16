@@ -29,6 +29,10 @@ class DiscussChannel(models.Model):
     def _to_store_defaults(self, target):
         return super()._to_store_defaults(target) + [
             Store.One(
+                "livechat_lang_id", ["name"],
+                predicate=lambda channel: is_livechat_channel(channel) and channel.livechat_lang_id,
+            ),
+            Store.One(
                 "livechat_visitor_id",
                 [
                     Store.One("country_id", ["code"]),
@@ -67,6 +71,12 @@ class DiscussChannel(models.Model):
 
     def _get_livechat_session_fields_to_store(self):
         fields_to_store = super()._get_livechat_session_fields_to_store()
+        fields_to_store.append(
+            Store.One(
+                "livechat_lang_id", ["name"],
+                predicate=lambda channel: is_livechat_channel(channel) and channel.livechat_lang_id,
+            ),
+        )
         domain = [
             ("channel_type", "=", "livechat"),
             ("livechat_visitor_id", "=", self.livechat_visitor_id.id),
