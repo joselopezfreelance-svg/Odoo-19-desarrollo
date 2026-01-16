@@ -8,6 +8,7 @@ export class SaveTranslationPlugin extends Plugin {
 
     /** @type {import("plugins").WebsiteResources} */
     resources = {
+        get_dirty_els: this.getNonDirtyDelayedElements.bind(this),
         save_elements_overrides: withSequence(20, this.saveTranslationElements.bind(this)),
     };
 
@@ -22,9 +23,12 @@ export class SaveTranslationPlugin extends Plugin {
             const translations = {};
             translations[this.services.website.currentWebsite.metadata.lang] = Object.assign(
                 {},
-                ...els.map((el) => ({
-                    [el.dataset["oeTranslationSourceSha"]]: this.getEscapedElement(el).innerHTML,
-                }))
+                ...els
+                    .filter((el) => !el.classList.contains("o_delay_translation_not_dirty"))
+                    .map((el) => ({
+                        [el.dataset["oeTranslationSourceSha"]]:
+                            this.getEscapedElement(el).innerHTML,
+                    }))
             );
             return rpc("/website/field/translation/update", {
                 model: els[0].dataset["oeModel"],
@@ -63,5 +67,13 @@ export class SaveTranslationPlugin extends Plugin {
             }
         }
         return escapedEl;
+    }
+
+    getNonDirtyDelayedElements() {
+        const elements = this.editable.querySelectorAll(".o_delay_translation:not(.o_dirty)");
+        elements.forEach((node) => {
+            node.classList.add("o_delay_translation_not_dirty");
+        });
+        return elements;
     }
 }
