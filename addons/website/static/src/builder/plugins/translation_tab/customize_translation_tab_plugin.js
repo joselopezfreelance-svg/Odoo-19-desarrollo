@@ -18,17 +18,18 @@ import { TranslateWebpageOption } from "./translate_webpage_option";
  */
 class TranslateToAction extends BuilderAction {
     static id = "translateWebpageAI";
-    static dependencies = ["customizeTranslationTab"];
+    static dependencies = ["customizeTranslationTab", "translation"];
 
     async apply() {
         const translationState = this.dependencies.customizeTranslationTab.getTranslationState();
+        this.elToTranslationInfoMap = this.dependencies.translation.getElToTranslationInfoMap();
         try {
             translationState.isTranslating = true;
             const language = this.services.website.currentWebsite.metadata.langName;
             const { translationChunks, translationMap } = this.generateTranslationChunks(
                 this.editable
             );
-            if (translationChunks) {
+            if (translationChunks.length > 0) {
                 const responses = await this.runTranslationChunks(translationChunks, language);
                 const failedNodeCount = this.applyTranslationsToDOM(translationMap, responses);
                 if (failedNodeCount > 0) {
@@ -41,6 +42,12 @@ class TranslateToAction extends BuilderAction {
                         "danger"
                     );
                 }
+            } else {
+                this.showNotification(
+                    _t("No translatable content found in the current webpage."),
+                    _t("Translation Info"),
+                    "info"
+                );
             }
         } finally {
             translationState.isTranslating = false;
@@ -52,11 +59,11 @@ class TranslateToAction extends BuilderAction {
      * Skip if it contains no letters/numbers or is likely an email, phone
      * number or URL.
      *
-     * @param {Node} el - Text node to evaluate
+     * @param {string} textValue - Text content of the node
      * @return {boolean} True if the node should be skipped
      */
-    shouldSkipTranslation(el) {
-        const text = el.textContent.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+    shouldSkipTranslation(textValue) {
+        const text = textValue.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
         const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         const PHONE_REGEX = /^[+\d][\d\s\-().]{6,}$/;
         const URL_REGEX = /^(https?:\/\/)?([\w-]+\.)+[\w-]+(:\d+)?(\/[\w\-./?%&=]*)?(#\S*)?$/i;
@@ -84,9 +91,7 @@ class TranslateToAction extends BuilderAction {
             (el) =>
                 // TODO: fix `o_frontend_to_backend_buttons` to have no
                 // attribute `data-oe-translation-state`
-                !el.closest(".o_not_editable, .o_frontend_to_backend_buttons") &&
-                // Skip attribute translations, will handle in task-5047714
-                !el.classList.contains("o_translatable_attribute")
+                !el.closest(".o_not_editable, .o_frontend_to_backend_buttons, .o_brand_promotion")
         );
 
         const translationChunks = [];
@@ -101,35 +106,64 @@ class TranslateToAction extends BuilderAction {
             }
         };
 
+        const enqueueTranslation = ({ el, id, text, mapValue }) => {
+            const itemSize = JSON.stringify({ id, text }).length;
+            if (currentChunkLength + itemSize > limit && currentChunk.length) {
+                flushChunk();
+            }
+            currentChunk.push({ el, id, originalText: text });
+            translationMap.set(id, mapValue);
+            currentChunkLength += itemSize;
+        };
+
         for (const el of elements) {
-            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            while (walker.nextNode()) {
-                const nodeId = uniqueId("t_");
-                const node = walker.currentNode;
-                if (this.shouldSkipTranslation(node)) {
-                    continue;
+            // This condition is expicitly for textarea/input elements's default
+            // value translation
+            // Note that such elements may have class `o_translatable_text` too,
+            // If they also have a placeholder attribute for example.
+            if (el.classList.contains("o_translatable_text")) {
+                const text = el.textContent;
+                if (!this.shouldSkipTranslation(text)) {
+                    enqueueTranslation({
+                        el,
+                        id: uniqueId("ta_"),
+                        text,
+                        mapValue: { el, attribute: "textContent" },
+                    });
                 }
-                const text = node.textContent.trim();
-                const itemSize = JSON.stringify({ id: nodeId, text }).length;
-                if (currentChunkLength + itemSize > limit && currentChunk.length) {
-                    flushChunk();
+            }
+            if (el.classList.contains("o_translatable_attribute")) {
+                for (const attr of ["alt", "title", "placeholder", "value"]) {
+                    if (el.hasAttribute(attr)) {
+                        const attrValue = el.getAttribute(attr);
+                        if (!this.shouldSkipTranslation(attrValue)) {
+                            enqueueTranslation({
+                                el,
+                                id: uniqueId("ta_"),
+                                text: attrValue,
+                                mapValue: { el, attribute: attr },
+                            });
+                        }
+                    }
                 }
-                currentChunk.push({ el: node, id: nodeId, originalText: text });
-                translationMap.set(nodeId, node);
-                currentChunkLength += itemSize;
+            } else {
+                const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    const text = node.textContent;
+                    if (!this.shouldSkipTranslation(text)) {
+                        enqueueTranslation({
+                            el: node,
+                            id: uniqueId("t_"),
+                            text,
+                            mapValue: node,
+                        });
+                    }
+                }
             }
         }
         // If any chunk left, flush it
         flushChunk();
-
-        if (!translationMap.size) {
-            this.showNotification(
-                _t("No translatable content found in the current webpage."),
-                _t("Translation Info"),
-                "info"
-            );
-            return {};
-        }
         return { translationChunks, translationMap };
     }
 
@@ -147,6 +181,11 @@ class TranslateToAction extends BuilderAction {
                 "You are a translation assistant. Your goal is to translate multiple text blocks.\n" +
                 "Instructions:\n" +
                 "- Input will be an array of objects: [{id: string, text: string}, ...]\n" +
+                "- Strictly preserve the trailing and leading spaces in 'text'.\n" +
+                "- Only translate the 'text' field, without changing the meaning.\n" +
+                "    - Example:\n" +
+                "       -' Hello ' should be translated to ' Hola ' (with spaces preserved).\n" +
+                "-      -'Enhance Your' and 'Experience' should be translated separately, preserving their individual meanings.\n" +
                 "- Return ONLY valid JSON in the same array format, replacing 'text' with the translated text.\n" +
                 "- Do not add comments or extra fields.",
         };
@@ -210,15 +249,29 @@ class TranslateToAction extends BuilderAction {
                 if (!node) {
                     continue;
                 }
-                const translated = (text || "").trim();
-                if (!translated) {
+                const translated = text;
+                if (translated.trim() === "") {
                     numOfFailedTranslationNodes++;
                     continue;
                 }
-                node.textContent = translated;
-                const parentEl = node.parentElement?.closest("[data-oe-translation-state]");
-                if (parentEl) {
-                    parentEl.dataset.oeTranslationState = "translated";
+                if (id.startsWith("t_")) {
+                    node.textContent = translated;
+                    const parentEl = node.parentElement?.closest("[data-oe-translation-state]");
+                    if (parentEl) {
+                        parentEl.dataset.oeTranslationState = "translated";
+                    }
+                } else if (id.startsWith("ta_")) {
+                    const { el, attribute } = node;
+                    const attributeInfo = this.elToTranslationInfoMap.get(el)?.[attribute];
+                    if (attributeInfo) {
+                        attributeInfo.translation = translated;
+                        el.dataset.oeTranslationState = "translated";
+                        if (attribute === "textContent" || attribute === "value") {
+                            el.value = translated;
+                        } else {
+                            el.setAttribute(attribute, translated);
+                        }
+                    }
                 }
             }
         }
