@@ -835,5 +835,24 @@ class SaleOrder(models.Model):
                 "Your cart is not ready to be paid, please verify previous steps."
             ))
 
+<<<<<<< 45764b5d92971bcdeb0355a0e639face4389aa3c
         if not self.only_services and not self.carrier_id:
             raise ValidationError(_("No shipping method is selected."))
+||||||| 7680b83501cef18362be38f90715d824f2bf9cd6
+        if not self.only_services and not self.carrier_id:
+            raise ValidationError(_("No shipping method is selected."))
+
+    def _is_delivery_ready(self):
+        return not self._has_deliverable_products() or self.carrier_id
+=======
+        if not self.only_services:
+            if not self.carrier_id:
+                raise ValidationError(_("No shipping method is selected."))
+            if self.carrier_id not in self._get_delivery_methods():
+                raise ValidationError(
+                    _("The delivery method is not compatible with your delivery address.")
+                )
+
+    def _is_delivery_ready(self):
+        return not self._has_deliverable_products() or self.carrier_id
+>>>>>>> c77eca504201762f2e990752178cbf36bb13237b
