@@ -3,7 +3,7 @@ import { setupEditor, testEditor } from "../_helpers/editor";
 import { unformat } from "../_helpers/format";
 import { bold, resetSize, setColor, insertText } from "../_helpers/user_actions";
 import { getContent, setSelection } from "../_helpers/selection";
-import { press, queryAll, manuallyDispatchProgrammaticEvent } from "@odoo/hoot-dom";
+import { press, queryAll, manuallyDispatchProgrammaticEvent, click } from "@odoo/hoot-dom";
 import { animationFrame, tick } from "@odoo/hoot-mock";
 import { nodeSize } from "@html_editor/utils/position";
 
@@ -2030,6 +2030,46 @@ describe("deselecting table", () => {
         expectContentToBe(
             el,
             `<p>[abc]</p>
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr><td><br></td><td><br></td><td><br></td></tr>
+                    <tr><td><br></td><td><br></td><td><br></td></tr>
+                </tbody>
+            </table>`
+        );
+    });
+    test("deselect table when clicking outside of editor", async () => {
+        const { el } = await setupEditor(
+            unformat(
+                `<p>[abc</p>
+                <table class="table table-bordered o_table">
+                    <tbody>
+                        <tr><td><br></td><td><br></td><td><br></td></tr>
+                        <tr><td><br></td><td><br></td><td>]<br></td></tr>
+                    </tbody>
+                </table>`
+            )
+        );
+
+        expectContentToBe(
+            el,
+            `<p>[abc</p>
+                <table class="table table-bordered o_table o_selected_table">
+                    <tbody>
+                        <tr><td class="o_selected_td"><br></td><td class="o_selected_td"><br></td><td class="o_selected_td"><br></td></tr>
+                        <tr><td class="o_selected_td"><br></td><td class="o_selected_td"><br></td><td class="o_selected_td">]<br></td></tr>
+                    </tbody>
+                </table>`
+        );
+
+        const selection = document.getSelection();
+        await click(document.body);
+        selection.setPosition(document.body);
+        await tick();
+
+        expectContentToBe(
+            el,
+            `<p>abc</p>
             <table class="table table-bordered o_table">
                 <tbody>
                     <tr><td><br></td><td><br></td><td><br></td></tr>

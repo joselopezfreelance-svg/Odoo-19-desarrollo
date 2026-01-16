@@ -885,9 +885,6 @@ export class TablePlugin extends Plugin {
             delete this._isTripleClickInTable;
             return;
         }
-        if (!selectionData.documentSelectionIsInEditable) {
-            return;
-        }
         const selection = selectionData.editableSelection;
         const startTd = closestElement(selection.startContainer, "td");
         const endTd = closestElement(selection.endContainer, "td");
@@ -901,6 +898,9 @@ export class TablePlugin extends Plugin {
             // Prevent deselecting single cell unless selection changes
             // through keyboard.
             this.deselectTable();
+        }
+        if (!selectionData.documentSelectionIsInEditable) {
+            return;
         }
         delete this.isShiftArrowKeyboardSelection;
         const startTable = ancestors(selection.startContainer, this.editable)
