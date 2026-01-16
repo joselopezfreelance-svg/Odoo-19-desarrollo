@@ -58,7 +58,8 @@ class AccountMoveLine(models.Model):
         comodel_name='fleet.vehicle.log.services', inverse_name='account_move_line_id')  # One2one
 
     def _compute_need_vehicle(self):
-        self.need_vehicle = False
+        for line in self:
+            line.need_vehicle = line.account_id.is_vehicle_account
 
     def _prepare_fleet_log_service(self):
         vendor_bill_service = self.env.ref('account_fleet.data_fleet_service_type_vendor_bill', raise_if_not_found=False)
