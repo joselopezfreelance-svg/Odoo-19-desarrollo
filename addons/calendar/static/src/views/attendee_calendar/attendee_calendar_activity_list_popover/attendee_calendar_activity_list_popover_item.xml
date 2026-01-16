@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="calendar.AttendeeCalendarActivityListPopoverItem" t-inherit="mail.ActivityListPopoverItem" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o-mail-ActivityListPopoverItem')]/div[1]//b" position="before">
+            <i t-attf-class="fa {{props.activity.icon}} me-1"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o-mail-ActivityListPopoverItem-user')]" position="replace">
+            <a t-if="props.activity.res_name" class="align-self-start mx-3" href="#" t-on-click="onClickOpenResRecord">
+                <small class="text-truncate" t-esc="props.activity.res_name"/>
+            </a>
+        </xpath>
+    </t>
+</templates>

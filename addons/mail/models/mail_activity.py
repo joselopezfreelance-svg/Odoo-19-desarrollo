@@ -660,7 +660,7 @@ class MailActivity(models.Model):
         res.extend(["can_write", "chaining_type", "create_date"])
         res.one("create_uid", lambda res: res.one("partner_id", ["name"]))
         res.extend(["date_deadline", "date_done", "icon", "note"])
-        res.extend(["res_id", "res_model", "state", "summary"])
+        res.extend(["res_id", "res_model", "res_name", "state", "summary"])
         res.one("user_id", lambda res: res.one("partner_id", "_store_partner_fields"))
         res.many("attachment_ids", ["name"])
         res.many("mail_template_ids", ["name"])

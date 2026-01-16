@@ -1,5 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { rpc } from "@web/core/network/rpc";
+import { deserializeDate, serializeDate } from "@web/core/l10n/dates";
 import { user } from "@web/core/user";
 import { CalendarModel } from "@web/views/calendar/calendar_model";
 import { askRecurrenceUpdatePolicy } from "@calendar/views/ask_recurrence_update_policy_hook";
@@ -7,6 +8,8 @@ import {
     deleteConfirmationMessage,
     ConfirmationDialog,
 } from "@web/core/confirmation_dialog/confirmation_dialog";
+
+const { DateTime } = luxon;
 
 export class AttendeeCalendarModel extends CalendarModel {
     static services = [...CalendarModel.services, "dialog", "orm"];
@@ -36,8 +39,16 @@ export class AttendeeCalendarModel extends CalendarModel {
         return res;
     }
 
+    get activities() {
+        return this.data.activities;
+    }
+
     get attendees() {
         return this.data.attendees;
+    }
+
+    get showActivities() {
+        return user.settings.calendar_default_show_activities;
     }
 
     /**
@@ -94,6 +105,7 @@ export class AttendeeCalendarModel extends CalendarModel {
     async updateData(data) {
         await super.updateData(...arguments);
         await this.updateAttendeeData(data);
+        await this.updateActivityData(data);
     }
 
     /**
@@ -174,6 +186,78 @@ export class AttendeeCalendarModel extends CalendarModel {
                 }
             }
         }
+    }
+
+    async updateActivityData(data) {
+        // Fetch activities
+        const activities = await this.orm.webSearchRead(
+            "mail.activity",
+            [
+                ["active", "=", true],
+                [
+                    "date_deadline",
+                    ">=",
+                    serializeDate(DateTime.max(DateTime.now(), data.range.start)),
+                ],
+                ["date_deadline", "<=", serializeDate(data.range.end)],
+                ["user_id", "=", user.userId],
+            ],
+            {
+                specification: {
+                    can_write: {},
+                    date_deadline: {},
+                    display_name: {},
+                    icon: {},
+                },
+            }
+        );
+        if (!activities.length) {
+            data.activities = {};
+            return;
+        }
+        // Create activity events
+        const activitiesPerDueDate = activities.records.reduce((acc, activity) => {
+            const key = activity.date_deadline;
+            if (!acc[key]) {
+                acc[key] = [];
+            }
+            acc[key].push(activity);
+            return acc;
+        }, {});
+        const activityEvents = {};
+        for (const [date, activities] of Object.entries(activitiesPerDueDate)) {
+            const activityEvent = this.createActivityEventAt(deserializeDate(date), activities);
+            activityEvents[activityEvent.id] = activityEvent;
+        }
+        data.activities = activityEvents;
+    }
+
+    createActivityEventAt(day, activities) {
+        const event = {
+            id: `activity-event-${day.toISODate()}`,
+            colorIndex: user.partnerId || 0,
+            duration: 1,
+            start: day,
+            end: day.plus({ hours: 1 }),
+            isActivity: true,
+            isAllDay: true,
+            resModel: "mail.activity",
+            rawRecord: activities,
+        };
+        if (activities.length > 1) {
+            // Multiple activities for the day
+            return {
+                ...event,
+                title: _t("%s pending activities", activities.length),
+                isMultiActivity: true,
+            };
+        }
+        // Single activity for the day
+        return {
+            ...event,
+            title: activities[0].display_name,
+            isMultiActivity: false,
+        };
     }
 
     /**

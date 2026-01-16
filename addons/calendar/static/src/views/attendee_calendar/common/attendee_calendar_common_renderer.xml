@@ -15,4 +15,21 @@
                     </t>
             </div>
     </t>
+    <t t-name="calendar.AttendeeCalendarCommonRenderer.activity">
+        <div class="d-flex flex-nowrap align-items-center">
+            <i t-if="isMultiActivity" class="fa fa-clock-o me-1"/>
+            <div t-else="" class="d-flex align-items-center">
+                <input
+                    t-if="!isSmall and rawRecord[0].can_write"
+                    id="mark_activity_done_checkbox"
+                    type="checkbox"
+                    class="form-check-input cursor-pointer mt-0 me-1"
+                    title="Mark Done"
+                    t-att-data-activity-id="rawRecord[0].id"
+                    t-on-change="onActivityMarkedDone"/>
+                <span><i t-attf-class="fa {{rawRecord[0].icon}} me-1"/></span>
+            </div>
+            <span class="text-truncate" t-out="title" t-att-title="title"/>
+        </div>
+    </t>
 </templates>
