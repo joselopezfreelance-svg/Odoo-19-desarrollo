@@ -6,7 +6,7 @@ import {
     useInputBuilderComponent,
 } from "@html_builder/core/utils";
 import { isSmallInteger } from "@html_builder/utils/utils";
-import { Component, onWillUpdateProps, useRef } from "@odoo/owl";
+import { Component, onWillUpdateProps, useRef, onMounted, onWillUnmount } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { SelectMenu } from "@web/core/select_menu/select_menu";
 import { useSortable } from "@web/core/utils/sortable_owl";
@@ -38,6 +38,7 @@ export class BuilderList extends Component {
         defaultNewValue: { type: Object, optional: true },
         columnWidth: { optional: true },
         forbidLastItemRemoval: { type: Boolean, optional: true },
+        showDataLimit: { type: Number, optional: true },
     };
     static defaultProps = {
         addItemTitle: _t("Add"),
@@ -49,6 +50,7 @@ export class BuilderList extends Component {
         defaultNewValue: {},
         columnWidth: {},
         forbidLastItemRemoval: false,
+        showDataLimit: 20,
     };
     static components = { BuilderComponent, SelectMenu };
 
@@ -66,7 +68,27 @@ export class BuilderList extends Component {
         this.commit = commit;
         this.preview = preview;
         this.allRecords = this.formatRawValue(this.props.records);
+        this.state.showDataLimit = this.props.showDataLimit;
+        this.state.isLoadingMore = false;
+        this.tableRef = useRef("table");
+        this._observer = null;
+        this._loadMoreTimeout = null;
+        this._scrollTimeout = null;
 
+        onMounted(() => {
+            this.initObserver();
+            this.initScrollListener();
+        });
+        onWillUnmount(() => {
+            this.destroyObserver();
+            this.destroyScrollListener();
+            if (this._loadMoreTimeout) {
+                clearTimeout(this._loadMoreTimeout);
+            }
+            if (this._scrollTimeout) {
+                clearTimeout(this._scrollTimeout);
+            }
+        });
         onWillUpdateProps((props) => {
             this.allRecords = this.formatRawValue(props.records);
         });
@@ -74,7 +96,7 @@ export class BuilderList extends Component {
         if (this.props.sortable) {
             useSortable({
                 enable: () => this.props.sortable,
-                ref: useRef("table"),
+                ref: this.tableRef,
                 elements: ".o_row_draggable",
                 handle: ".o_handle_cell",
                 cursor: "grabbing",
@@ -87,6 +109,125 @@ export class BuilderList extends Component {
         }
     }
 
+    initObserver() {
+        this._observer = new IntersectionObserver(
+            ([entry]) => {
+                if (
+                    entry.isIntersecting &&
+                    this.visibleItems.length < this.getIncludedRecords().length &&
+                    !this.state.isLoadingMore
+                ) {
+                    this.debouncedLoadMore();
+                }
+            },
+            {
+                root: null,
+                rootMargin: "100px",
+                threshold: 0,
+            }
+        );
+    }
+
+    initScrollListener() {
+        const scrollContainer = this.getScrollContainer();
+        if (scrollContainer) {
+            this._handleScroll = this.handleScroll.bind(this);
+            scrollContainer.addEventListener("scroll", this._handleScroll, { passive: true });
+        }
+    }
+
+    getScrollContainer() {
+        if (!this.tableRef.el) {
+            return null;
+        }
+        let element = this.tableRef.el.parentElement;
+        while (element) {
+            const overflow = window.getComputedStyle(element).overflow;
+            if (overflow === "auto" || overflow === "scroll") {
+                return element;
+            }
+            element = element.parentElement;
+        }
+        return window;
+    }
+
+    handleScroll() {
+        if (this._scrollTimeout) {
+            clearTimeout(this._scrollTimeout);
+        }
+
+        this._scrollTimeout = setTimeout(() => {
+            this.checkScrollPosition();
+        }, 100);
+    }
+
+    checkScrollPosition() {
+        if (
+            this.state.isLoadingMore ||
+            this.visibleItems.length >= this.getIncludedRecords().length
+        ) {
+            return;
+        }
+
+        const scrollContainer = this.getScrollContainer();
+        const table = this.tableRef.el;
+
+        if (!table || !scrollContainer) {
+            return;
+        }
+        const containerRect =
+            scrollContainer === window
+                ? { bottom: window.innerHeight, top: 0 }
+                : scrollContainer.getBoundingClientRect();
+
+        const tableRect = table.getBoundingClientRect();
+        const threshold = 200;
+
+        if (tableRect.bottom - containerRect.bottom <= threshold) {
+            this.debouncedLoadMore();
+        }
+    }
+
+    debouncedLoadMore() {
+        if (this._loadMoreTimeout) {
+            return;
+        }
+
+        this.state.isLoadingMore = true;
+
+        this._loadMoreTimeout = setTimeout(() => {
+            this.loadMoreItems();
+            this.state.isLoadingMore = false;
+            this._loadMoreTimeout = null;
+        }, 250);
+    }
+
+    destroyObserver() {
+        if (this._observer) {
+            this._observer.disconnect();
+            this._observer = null;
+        }
+    }
+
+    destroyScrollListener() {
+        if (this._handleScroll) {
+            const scrollContainer = this.getScrollContainer();
+            if (scrollContainer) {
+                scrollContainer.removeEventListener("scroll", this._handleScroll);
+            }
+            this._handleScroll = null;
+        }
+    }
+
+    clampShowDataLimit() {
+        const totalLength = this.getIncludedRecords().length;
+        if (this.state.showDataLimit >= totalLength) {
+            this.state.showDataLimit =
+                Math.ceil((totalLength | this.state.showDataLimit) / this.props.showDataLimit) *
+                this.props.showDataLimit;
+        }
+    }
+
     validateProps() {
         // keys match
         const itemShapeKeys = Object.keys(this.props.itemShape);
@@ -95,6 +236,10 @@ export class BuilderList extends Component {
         if (allKeys.size !== itemShapeKeys.length) {
             throw new Error("default properties don't match itemShape");
         }
+    }
+
+    get visibleItems() {
+        return this.getIncludedRecords().slice(0, this.state.showDataLimit);
     }
 
     getIncludedRecords() {
@@ -110,7 +255,10 @@ export class BuilderList extends Component {
         this.dialog.add(BuilderListDialog, {
             excludedRecords: this.getExcludedRecords(),
             includedRecords: this.getIncludedRecords(),
-            save: this.commit,
+            save: (records) => {
+                this.commit(records);
+                this.clampShowDataLimit();
+            },
         });
     }
 
@@ -134,6 +282,7 @@ export class BuilderList extends Component {
         const items = this.getIncludedRecords();
         items.push(record ?? this.makeDefaultItem());
         this.commit(items);
+        this.clampShowDataLimit();
     }
 
     updateRecords() {
@@ -146,15 +295,17 @@ export class BuilderList extends Component {
             .map((record) => selectedRecordsMap.get(record.id) || record)
             .sort((a, b) => (a.display_name || "").localeCompare(b.display_name || ""));
         this.commit(newRecords);
+        this.clampShowDataLimit();
     }
 
     removeAllItems() {
         this.commit([]);
+        this.state.showDataLimit = this.props.showDataLimit;
     }
 
     deleteItem(itemId) {
-        const items = this.getIncludedRecords();
-        this.commit(items.filter((item) => item._id !== itemId));
+        this.commit(this.getIncludedRecords().filter((item) => item._id !== itemId));
+        this.clampShowDataLimit();
     }
 
     reorderItem(itemId, previousId) {
@@ -219,5 +370,9 @@ export class BuilderList extends Component {
         } else {
             this.preview(items);
         }
+    }
+
+    loadMoreItems() {
+        this.state.showDataLimit += this.props.showDataLimit;
     }
 }
