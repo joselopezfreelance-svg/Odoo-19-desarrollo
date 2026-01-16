@@ -23,9 +23,14 @@ registry.category("web_tour.tours").add("course_reviews_admin", {
             run: "click",
         },
         {
-            content: 'Click on "edit" of the rating message of another user',
+            content: 'Click on "more options" of the rating message of another user',
             trigger: messageOfOtherUserSelector,
-            run: `hover && click ${messageOfOtherUserSelector} [title='Edit']`,
+            run: `hover && click ${messageOfOtherUserSelector} [title='Expand']`,
+        },
+        {
+            content: 'Click on "edit" of the rating message of another user',
+            trigger: "#chatterRoot:shadow .o-mail-Message-moreMenu",
+            run: `hover && click #chatterRoot:shadow button[name='edit']`,
         },
         {
             content: "Update the content of the message",
