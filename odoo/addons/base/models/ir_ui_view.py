@@ -2,6 +2,7 @@
 
 import ast
 import collections
+import datetime
 import functools
 import inspect
 import logging
@@ -16,7 +17,7 @@ from markupsafe import Markup
 from contextlib import suppress
 from collections.abc import Sequence
 
-from odoo import api, fields, models, tools
+from odoo import api, fields, models, tools, modules
 from odoo.exceptions import ValidationError, AccessError, UserError, MissingError
 from odoo.fields import Domain
 from odoo.http import request
@@ -663,6 +664,14 @@ actual arch.
 
         return res
 
+    def _write_multi(self, vals_list):
+        if (tools.config['test_enable'] or modules.module.current_test) and self.env.cr._now is not None:
+            self.env.cr._now += datetime.timedelta(seconds=1)
+            for vals in vals_list:
+                vals['write_date'] = self.env.cr.now()
+            self.env.cache._set_field_cache(self, self._fields.get('write_date')).update(dict.fromkeys(self.ids, self.env.cr.now()))
+        return super()._write_multi(vals_list)
+
     def unlink(self):
         # if in uninstall mode and has children views, emulate an ondelete cascade
         if self.env.context.get('force_delete') and self.inherit_children_ids:
@@ -1046,18 +1055,38 @@ actual arch.
         self.ensure_one()
         return self._get_combined_archs()[0]
 
-    def _get_combined_archs(self):
+    def _get_combined_archs_root_ids_write_date(self):
         """ Return the arch of ``self`` (as an etree) combined with its inherited views. """
+        root_ids = []
         parented = []
-        roots = self.env['ir.ui.view']
-        for root in self:
-            parented.append(view_ids := [])
+        for view in self:
+            root_id, view_ids = view._get_combined_archs_root_id_write_date(views=self)
+            root_ids.append(root_id)
+            parented.append(view_ids)
+        return tuple(root_ids), tuple(parented)
+
+    @tools.ormcache('self.id', cache='templates')
+    def _get_combined_archs_root_id_write_date(self, views=None, value=None):
+        """ Return the arch of ``self`` (as an etree) combined with its inherited views. """
+        if value is not None:
+            return value
+        for view in views:
+            root = view
+            view_ids = []
             while True:
-                view_ids.append(root.id)
+                view_ids.append((root.id, root.write_date))
                 if not root.inherit_id:
-                    roots += root
                     break
                 root = root.inherit_id
+            view._get_combined_archs_root_id_write_date(value=(root.id, tuple(view_ids)))  # orm cache insersion
+
+        return self._get_combined_archs_root_id_write_date()
+
+    def _get_combined_archs(self):
+        root_ids, parented_views = self._get_combined_archs_root_ids_write_date()
+        roots = self.browse(root_ids)
+        parented = [[info[0] for info in parented] for parented in parented_views]
+
         views = self.env['ir.ui.view'].browse(unique(view_id for view_ids in parented for view_id in view_ids))
 
         # Add inherited views to the list of loading forced views
@@ -1150,6 +1179,10 @@ actual arch.
                 error = info['error']
             else:
                 error = SyntaxError('Error compiling template')
+
+        if view:
+            view._get_combined_archs_root_ids_write_date()  # fill cached memo key
+
         info = {
             f: view[f] if view else None
             for f in self._get_cached_template_prefetched_keys()}
