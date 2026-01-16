@@ -66,5 +66,4 @@ patch(ProductConfiguratorDialog.prototype, {
         }
         return super.totalMessage(...arguments);
     },
-
 });
