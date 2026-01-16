@@ -161,6 +161,7 @@ class AccountAccruedOrdersWizard(models.TransientModel):
                 values = _get_aml_vals(order, self.amount, 0, account.id, label=_('Manual entry'), analytic_distribution=distribution)
                 move_lines.append(Command.create(values))
             else:
+                digits = self.env['decimal.precision'].precision_get('Product Unit')
                 accrual_entry_date = self.env.context.get('accrual_entry_date', self.date)
                 order_lines = lines.with_context(accrual_entry_date=accrual_entry_date).filtered(
                     # We only want non-comment lines (no sections, notes, ...) and include all lines
@@ -170,7 +171,7 @@ class AccountAccruedOrdersWizard(models.TransientModel):
                     fields.Float.compare(
                         l.amount_to_invoice_at_date,
                         0,
-                        precision_rounding=l.product_uom_id.rounding,
+                        precision_digits=digits,
                     ) != 0
                 )
                 for order_line in order_lines:

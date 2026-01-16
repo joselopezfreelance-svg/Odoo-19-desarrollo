@@ -317,7 +317,7 @@ class RepairOrder(models.Model):
             elif repair.parts_availability_state == 'late':
                 repair.is_parts_late = True
 
-    @api.depends('move_ids.quantity', 'move_ids.product_uom_qty', 'move_ids.product_uom.rounding')
+    @api.depends('move_ids.quantity', 'move_ids.product_uom_qty')
     def _compute_has_uncomplete_moves(self):
         for repair in self:
             repair.has_uncomplete_moves = any(move.product_uom and move.product_uom.compare(move.quantity, move.product_uom_qty) < 0 for move in repair.move_ids)

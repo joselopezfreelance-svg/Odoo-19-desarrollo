@@ -50,10 +50,11 @@ class StockForecasted_Product_Product(models.AbstractModel):
                     self._get_quant_domain(wh_location_ids, product),
                 ['removal_date:day'], ['available_quantity:sum']
             ):
+                digits = self.env['decimal.precision'].precision_get('Product Unit')
                 to_reduce_here = min(to_reduce, free_stock_at_date)
                 to_reduce -= to_reduce_here
                 free_stock_at_date -= to_reduce_here
-                if not float_is_zero(free_stock_at_date, precision_rounding=product.uom_id.rounding) and removal_date:
+                if not float_is_zero(free_stock_at_date, precision_digits=digits) and removal_date:
                     res.append(self.with_context(removal_date=removal_date)._prepare_report_line(free_stock_at_date, product=product, read=read))
 
             # Compensate for any reserved products that are no longer fresh

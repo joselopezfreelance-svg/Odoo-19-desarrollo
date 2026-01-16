@@ -58,15 +58,15 @@ class AccountMove(models.Model):
                 total_invs = [(i.product_uom_id._compute_quantity(i.quantity, i.product_id.uom_id), i) for i in total_invoices]
                 inv = total_invs.pop(0)
                 # Match all moves and related invoice lines FIFO looking for when the matched invoice_line matches line
+                digits = self.env['decimal.precision'].precision_get('Product Unit')
                 for move in done_moves_related.sorted(lambda m: (m.date, m.id)):
-                    rounding = move.product_uom.rounding
                     move_qty = move.product_qty
-                    while (float_compare(move_qty, 0, precision_rounding=rounding) > 0):
-                        if float_compare(inv[0], move_qty, precision_rounding=rounding) > 0:
+                    while (float_compare(move_qty, 0, precision_digits=digits) > 0):
+                        if float_compare(inv[0], move_qty, precision_digits=digits) > 0:
                             inv = (inv[0] - move_qty, inv[1])
                             invoice_line = inv[1]
                             move_qty = 0
-                        if float_compare(inv[0], move_qty, precision_rounding=rounding) <= 0:
+                        if float_compare(inv[0], move_qty, precision_digits=digits) <= 0:
                             move_qty -= inv[0]
                             invoice_line = inv[1]
                             if total_invs:

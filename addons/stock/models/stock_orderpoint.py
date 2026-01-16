@@ -416,13 +416,14 @@ class StockWarehouseOrderpoint(models.Model):
     @api.depends('replenishment_uom_id', 'product_min_qty', 'product_max_qty',
     'product_id', 'location_id', 'product_id.seller_ids.delay', 'company_id.horizon_days')
     def _compute_qty_to_order_computed(self):
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
+
         def to_compute(orderpoint):
-            rounding = orderpoint.product_uom.rounding
             # The check is on purpose. We only want to consider the horizon days if the forecast is negative and
             # there is already something to resupply base on lead times.
             return (
                 orderpoint.id
-                and float_compare(orderpoint.qty_forecast, orderpoint.product_min_qty, precision_rounding=rounding) < 0
+                and float_compare(orderpoint.qty_forecast, orderpoint.product_min_qty, precision_digits=digits) < 0
             )
 
         orderpoints = self.filtered(to_compute)
@@ -471,10 +472,10 @@ class StockWarehouseOrderpoint(models.Model):
         qty_in_progress = qty_in_progress_by_orderpoint.get(self.id)
         if qty_in_progress is None:
             qty_in_progress = self._quantity_in_progress()[self.id]
-        rounding = self.product_uom.rounding
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
         # The check is on purpose. We only want to consider the horizon days if the forecast is negative and
         # there is already something to resupply base on lead times.
-        if float_compare(self.qty_forecast, self.product_min_qty, precision_rounding=rounding) < 0:
+        if float_compare(self.qty_forecast, self.product_min_qty, precision_digits=digits) < 0:
             product_context = self._get_product_context()
             qty_forecast_with_visibility = self.product_id.with_context(product_context).read(['virtual_available'])[0]['virtual_available'] + qty_in_progress
             qty_to_order = max(self.product_min_qty, self.product_max_qty) - qty_forecast_with_visibility

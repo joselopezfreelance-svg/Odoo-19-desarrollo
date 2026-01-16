@@ -32,6 +32,7 @@ class SaleOrderLine(models.Model):
 
     def _prepare_qty_delivered(self):
         delivered_qties = super()._prepare_qty_delivered()
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
         for order_line in self:
             if order_line.qty_delivered_method == 'stock_move':
                 boms = order_line.move_ids.filtered(lambda m: m.state != 'cancel').bom_line_id.bom_id
@@ -58,7 +59,7 @@ class SaleOrderLine(models.Model):
                                and m.state == 'done'
                                and float_compare(m.quantity,
                                                  sum(sub_m.product_uom._compute_quantity(sub_m.quantity, m.product_uom) for sub_m in m.returned_move_ids if sub_m.state == 'done'),
-                                                 precision_rounding=m.product_uom.rounding) > 0)
+                                                 precision_digits=digits) > 0)
                                for m in moves) or not moves:
                             delivered_qties[order_line] = 0
                         else:

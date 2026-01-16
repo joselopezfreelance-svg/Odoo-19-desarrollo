@@ -2919,7 +2919,6 @@ class TestTourBoM(HttpCase):
         """
         integer_unit = self.env['uom.uom'].create({
             'name': 'unit_int',
-            'rounding': 1.0,
         })
         prod, comp = self.env["product.product"].create([{
             "name": name,
