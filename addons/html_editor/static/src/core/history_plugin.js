@@ -1246,7 +1246,17 @@ export class HistoryPlugin extends Plugin {
             }
             applied = true;
             const stepIndex = this.steps.findLastIndex((item) => item === step);
-            this.restoreToStep(stepIndex);
+            this.restoreToStep(stepIndex, (selection) => {
+                selectionToRestore.resetCursors((cursor) => {
+                    const anchorNode = this.idToNodeMap.get(selection.anchorNodeId);
+                    const focusNode = this.idToNodeMap.get(selection.focusNodeId);
+                    cursor.anchor.node = anchorNode;
+                    cursor.anchor.offset = selection.anchorOffset;
+
+                    cursor.focus.node = focusNode;
+                    cursor.focus.offset = selection.focusOffset;
+                });
+            });
             // Apply draft mutations to recover the same currentStep state
             // as before.
             this.applyMutations(draftMutations, { forNewStep: true });
@@ -1365,7 +1375,7 @@ export class HistoryPlugin extends Plugin {
      *
      * @param {Number} stepIndex
      */
-    restoreToStep(stepIndex) {
+    restoreToStep(stepIndex, updateCursor = () => {}) {
         // Discard current draft.
         this.handleObserverRecords();
         this.revertMutations(this.currentStep.mutations);
@@ -1402,6 +1412,7 @@ export class HistoryPlugin extends Plugin {
         // TODO ABD TODO @phoenix: review selections, this selection could be obsolete
         // depending on the non-reversible steps that were applied.
         this.setSerializedSelection(lastRevertedStep.selection);
+        updateCursor(lastRevertedStep.selection);
         // Register resulting mutations as a new "restore" step (prevent undo).
         this.dispatchContentUpdated();
         this.addStep({ type: "restore" });
