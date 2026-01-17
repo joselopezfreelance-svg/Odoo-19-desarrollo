@@ -100,3 +100,27 @@ class TestExpression(TransactionCase):
             self.assertTrue(res.id, 'The resource was successfully created')
             self.assertEqual(res.date_from, Datetime.to_string(date_from))
             self.assertEqual(res.date_to, Datetime.to_string(date_to))
+
+    def test_public_holiday_on_schedule_without_company(self):
+        """
+        This test checks that a public holiday is considered as such in the case of it applying to a work schedule
+        where no company has been set.
+        """
+        work_schedule = self.env['resource.calendar'].create({
+            'name': 'Companyless work schedule',
+            'tz': 'UTC',
+            'hours_per_day': 8.0,
+            'attendance_ids': [
+                (0, 0, {'name': 'Monday Morning', 'dayofweek': '0', 'hour_from': 8, 'hour_to': 12, 'day_period': 'morning'}),
+                (0, 0, {'name': 'Monday Afternoon', 'dayofweek': '0', 'hour_from': 13, 'hour_to': 17, 'day_period': 'afternoon'}),
+            ],
+            'company_id': False
+        })
+
+        with Form(self.env['resource.calendar.leaves']) as res:
+            res.date_from = Datetime.from_string('2024-05-01 00:00:00')
+            res.date_to = Datetime.from_string('2024-05-01 23:00:00')
+            res.calendar_id = work_schedule
+            res.save()
+
+        self.assertFalse(res.company_id)
