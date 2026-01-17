@@ -20,6 +20,7 @@ import {
     negate,
     negateStep,
     assertCurrentOrderDirty,
+    refresh,
 } from "@point_of_sale/../tests/generic_helpers/utils";
 const ProductScreen = { ...ProductScreenPos, ...ProductScreenResto };
 
@@ -627,9 +628,17 @@ registry.category("web_tour.tours").add("test_preset_timing_restaurant", {
             TextInputPopup.inputText("John"),
             Dialog.confirm(),
             Chrome.presetTimingSlotHourNotExists("09:00"),
+<<<<<<< 0af160697b1fb7498fd0728cbcba975f3375be8b
             Chrome.selectPresetTimingSlotHour("12:00"),
             Chrome.presetTimingSlotIs("12:00"),
             ProductScreen.clickDisplayedProduct("Coca-Cola", true),
+||||||| 6c990031df787f64480df3cbd713b8d1499cff20
+            Chrome.selectPresetTimingSlotHour("15:00"),
+            Chrome.presetTimingSlotIs("15:00"),
+=======
+            Chrome.selectPresetTimingSlot("15:00"),
+            Chrome.presetTimingSlotIs("15:00"),
+>>>>>>> c955fad96fe70b4059ff920184a7ad8da5677c74
             Chrome.clickPlanButton(),
             FloorScreen.clickTable("4"),
             Dialog.cancel(),
@@ -641,12 +650,62 @@ registry.category("web_tour.tours").add("test_preset_timing_restaurant", {
             TicketScreen.nthRowNotContains(1, "06/15/2025", false),
             TicketScreen.nthRowContains(2, "004"),
             TicketScreen.nthRowContains(2, "Eat in", false),
+<<<<<<< 0af160697b1fb7498fd0728cbcba975f3375be8b
             Chrome.clickPlanButton(),
             FloorScreen.clickTable("5"),
             Chrome.selectPresetDateButton("06/16/2025"),
             Chrome.presetTimingSlotHourExists("09:00"),
             Chrome.selectPresetTimingSlotHour("11:00"),
             Chrome.presetTimingSlotIs("11:00"),
+||||||| 6c990031df787f64480df3cbd713b8d1499cff20
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("RestaurantPresetTakeoutTour", {
+    steps: () =>
+        [
+            Chrome.freezeDateTime(1739370000000),
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            FloorScreen.clickTable("4"),
+=======
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("test_cancel_future_order", {
+    steps: () =>
+        [
+            Chrome.freezeDateTime(1739370000000),
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            FloorScreen.clickNewOrder(),
+            ProductScreen.clickDisplayedProduct("Coca-Cola"),
+            ProductScreen.selectPreset("Eat in", "Takeaway"),
+            TextInputPopup.inputText("John"),
+            Dialog.confirm(),
+            Chrome.clickPresetTimingSlot(),
+            Chrome.selectPresetTimingSlot("02/13/2025"),
+            Chrome.selectPresetTimingSlot("15:00"),
+            Chrome.presetTimingSlotIs("15:00"),
+            Chrome.clickPlanButton(),
+            FloorScreen.clickTable("4"),
+            ProductScreen.clickDisplayedProduct("Coca-Cola"),
+            Chrome.clickOrders(),
+            TicketScreen.deleteOrder("001"),
+            Dialog.confirm(),
+            refresh(),
+            negateStep(...TicketScreen.selectOrder("001")),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("RestaurantPresetTakeoutTour", {
+    steps: () =>
+        [
+            Chrome.freezeDateTime(1739370000000),
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            FloorScreen.clickTable("4"),
+>>>>>>> c955fad96fe70b4059ff920184a7ad8da5677c74
             ProductScreen.clickDisplayedProduct("Coca-Cola", true),
             Chrome.clickOrders(),
             TicketScreen.nthRowContains(3, "06/16/2025", false),
@@ -1029,3 +1088,102 @@ registry.category("web_tour.tours").add("test_combo_synchronisation", {
             },
         ].flat(),
 });
+<<<<<<< 0af160697b1fb7498fd0728cbcba975f3375be8b
+||||||| 6c990031df787f64480df3cbd713b8d1499cff20
+
+registry.category("web_tour.tours").add("test_combo_children_qty_updated_with_note", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            FloorScreen.clickTable("5"),
+            ProductScreen.clickDisplayedProduct("Office Combo"),
+            combo.select("Combo Product 2"),
+            combo.select("Combo Product 4"),
+            combo.select("Combo Product 6"),
+            Dialog.confirm(),
+            ProductScreen.clickOrderButton(),
+            FloorScreen.clickTable("5"),
+            ProductScreen.clickLine("Office Combo"),
+            ProductScreen.selectedOrderlineHas("Office Combo", 1),
+            ProductScreen.clickNumpad("Qty"),
+            ProductScreen.clickNumpad("3"),
+            ProductScreen.selectedOrderlineHas("Office Combo", 3),
+            ProductScreen.addInternalNote("test note"),
+            combo.select("Combo Product 2"),
+            combo.select("Combo Product 4"),
+            combo.select("Combo Product 6"),
+            Dialog.confirm(),
+            Order.doesNotHaveLine({
+                productName: "Office Combo",
+                quantity: 1,
+                internalNote: "test note",
+            }),
+            Order.hasLine({ productName: "Combo Product 2", quantity: 1 }),
+            Order.hasLine({ productName: "Combo Product 4", quantity: 1 }),
+            Order.hasLine({ productName: "Combo Product 6", quantity: 1 }),
+            Order.hasLine({
+                productName: "Office Combo",
+                quantity: 2,
+                internalNote: "test note",
+            }),
+            Order.hasLine({ productName: "Combo Product 2", quantity: 2 }),
+            Order.hasLine({ productName: "Combo Product 4", quantity: 2 }),
+            Order.hasLine({ productName: "Combo Product 6", quantity: 2 }),
+        ].flat(),
+});
+=======
+
+registry.category("web_tour.tours").add("test_combo_children_qty_updated_with_note", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            FloorScreen.clickTable("5"),
+            ProductScreen.clickDisplayedProduct("Office Combo"),
+            combo.select("Combo Product 2"),
+            combo.select("Combo Product 4"),
+            combo.select("Combo Product 6"),
+            Dialog.confirm(),
+            ProductScreen.clickOrderButton(),
+            FloorScreen.clickTable("5"),
+            ProductScreen.clickLine("Office Combo"),
+            ProductScreen.selectedOrderlineHas("Office Combo", 1),
+            ProductScreen.clickNumpad("Qty"),
+            ProductScreen.clickNumpad("3"),
+            ProductScreen.selectedOrderlineHas("Office Combo", 3),
+            ProductScreen.addInternalNote("test note"),
+            combo.select("Combo Product 2"),
+            combo.select("Combo Product 4"),
+            combo.select("Combo Product 6"),
+            Dialog.confirm(),
+            Order.doesNotHaveLine({
+                productName: "Office Combo",
+                quantity: 1,
+                internalNote: "test note",
+            }),
+            Order.hasLine({ productName: "Combo Product 2", quantity: 1 }),
+            Order.hasLine({ productName: "Combo Product 4", quantity: 1 }),
+            Order.hasLine({ productName: "Combo Product 6", quantity: 1 }),
+            Order.hasLine({
+                productName: "Office Combo",
+                quantity: 2,
+                internalNote: "test note",
+            }),
+            Order.hasLine({ productName: "Combo Product 2", quantity: 2 }),
+            Order.hasLine({ productName: "Combo Product 4", quantity: 2 }),
+            Order.hasLine({ productName: "Combo Product 6", quantity: 2 }),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("test_futur_orders_are_not_cancelled", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            Chrome.clickMenuOption("Close Register"),
+            Dialog.confirm("Close Register"),
+            Dialog.confirm("Cancel Orders", ".btn-secondary"),
+        ].flat(),
+});
+>>>>>>> c955fad96fe70b4059ff920184a7ad8da5677c74
