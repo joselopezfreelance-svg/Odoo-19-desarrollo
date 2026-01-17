@@ -14,10 +14,19 @@ import {
 } from "@mail/../tests/mail_test_helpers";
 import { LONG_PRESS_DELAY } from "@mail/utils/common/hooks";
 import { describe, test } from "@odoo/hoot";
+<<<<<<< 11d58739bfd3ba4deb728b4c3fd77c402874c38d
 import { advanceTime, pointerDown, press } from "@odoo/hoot-dom";
 import { Deferred, mockTouch, mockUserAgent } from "@odoo/hoot-mock";
 
 import { asyncStep, serverState, waitForSteps } from "@web/../tests/web_test_helpers";
+||||||| 45764b5d92971bcdeb0355a0e639face4389aa3c
+import { press } from "@odoo/hoot-dom";
+import { Deferred } from "@odoo/hoot-mock";
+=======
+import { press } from "@odoo/hoot-dom";
+import { Deferred } from "@odoo/hoot-mock";
+import { browser } from "@web/core/browser/browser";
+>>>>>>> e3825ae838b703de13c194dbdbd860e8c6358f0a
 
 describe.current.tags("mobile");
 defineMailModels();
@@ -105,6 +114,7 @@ test.skip("can add message reaction (mobile)", async () => {
     await contains(".o-mail-MessageReaction:contains('🤣')");
     await contains(".o-mail-MessageReaction:contains('😀')");
 });
+<<<<<<< 11d58739bfd3ba4deb728b4c3fd77c402874c38d
 
 test("Can edit message comment in chatter (mobile)", async () => {
     mockTouch(true);
@@ -134,3 +144,21 @@ test("Can edit message comment in chatter (mobile)", async () => {
     await click("button[title='Save editing']");
     await contains(".o-mail-Message", { text: "edited message (edited)" });
 });
+||||||| 45764b5d92971bcdeb0355a0e639face4389aa3c
+=======
+
+test("click on an odoo link should fold the chat window (mobile)", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({});
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    await insertText(".o-mail-Composer-input", `http://${browser.location.host}/odoo.com`);
+    await click(".o-mail-Composer button[title='Send']");
+    await contains(".o-mail-ChatWindow");
+    await contains(".o-mail-ChatBubble", { count: 0 });
+    await click(`a[href="http://${browser.location.host}/odoo.com"]`);
+    await contains(".o-mail-ChatWindow", { count: 0 });
+    await contains(".o-mail-ChatBubble");
+});
+>>>>>>> e3825ae838b703de13c194dbdbd860e8c6358f0a
