@@ -5,14 +5,14 @@ import {
     setupWebsiteBuilder,
 } from "@website/../tests/builder/website_helpers";
 import { setupEditor } from "@html_editor/../tests/_helpers/editor";
-import { setSelection } from "@html_editor/../tests/_helpers/selection";
+import { setSelection, getContent } from "@html_editor/../tests/_helpers/selection";
 import { expectElementCount } from "@html_editor/../tests/_helpers/ui_expectations";
 import { patchWithCleanup, mockService, onRpc } from "@web/../tests/web_test_helpers";
 import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
 import { MenuDataPlugin } from "@website/builder/plugins/menu_data_plugin";
 import { MenuDialog } from "@website/components/dialog/edit_menu";
 import { SavePlugin } from "@html_builder/core/save_plugin";
-import { insertText } from "@html_editor/../tests/_helpers/user_actions";
+import { insertText, pasteText } from "@html_editor/../tests/_helpers/user_actions";
 import { browser } from "@web/core/browser/browser";
 
 defineWebsiteModels();
@@ -133,6 +133,38 @@ describe("NavbarLinkPopover", () => {
         await waitFor(".o-we-linkpopover");
         await click(".o-we-linkpopover a");
         expect.verifySteps(["website page url prefixed"]);
+    });
+});
+
+describe("Navbar Contact Us button", () => {
+    test("should keep the unremovable Contact Us button on paste", async () => {
+        const { el, editor } = await setupEditor(
+            `<div id="o_main_nav">
+                <div class="oe_structure oe_structure_solo o_editable">
+                    <section class="oe_unremovable" contenteditable="false">
+                        <div contenteditable="true">
+                            a[a<a class="btn btn-primary oe_unremovable" href="/contactus">Contact Us</a>a]a
+                        </div>
+                    </section>
+                </div>
+            </div>`,
+            {
+                props: { iframe: true },
+                config: { Plugins: [...MAIN_PLUGINS, MenuDataPlugin, SavePlugin] },
+            }
+        );
+        pasteText(editor, "should keep unremovable");
+        expect(getContent(el)).toBe(
+            `<div id="o_main_nav">
+                <div class="oe_structure oe_structure_solo o_editable">
+                    <section class="oe_unremovable" contenteditable="false">
+                        <div contenteditable="true">
+                            ashould keep unremovable\ufeff<a class="btn btn-primary oe_unremovable" href="/contactus">\ufeff\ufeff</a>\ufeff[]a
+                        </div>
+                    </section>
+                </div>
+            </div>`
+        );
     });
 });
 
