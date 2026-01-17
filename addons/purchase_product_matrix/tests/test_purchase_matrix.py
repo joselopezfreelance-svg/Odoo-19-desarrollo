@@ -2,6 +2,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import odoo.tests
+from odoo.tests import Form
+
 from odoo.addons.product_matrix.tests.common import TestMatrixCommon
 
 
@@ -38,3 +40,27 @@ class TestPurchaseMatrixUi(TestMatrixCommon):
             len(self.env['purchase.order.line'].search([('product_id', 'in', self.matrix_template.product_variant_ids.ids)])),
             len(self.matrix_template.product_variant_ids)*2
         )
+
+    def test_translate_never_variant(self):
+        self.env['res.lang']._activate_lang('fr_BE')
+        french_partner = self.env['res.partner'].create({
+            'name': 'French Partner',
+            'lang': 'fr_BE',
+            'email': 'french.partner@test.com',
+        })
+        matrix_lang = self.matrix_template.with_context(lang='fr_BE')
+        matrix_lang.name = 'matrixFR'
+        att_line_lang = matrix_lang.valid_product_template_attribute_line_ids[3]
+        att_line_lang.attribute_id.name = 'PA4FR'
+        att_line_lang.product_template_value_ids[0].product_attribute_value_id.name = 'PAV41FR'
+        self.matrix_template.product_variant_ids = self.env['product.product'].create({'name': self.matrix_template.name})
+        purchase_order = Form(self.env['purchase.order'])
+        purchase_order.partner_id = french_partner
+        purchase_order = purchase_order.save()
+
+        with Form(purchase_order) as po:
+            with po.order_line.new() as line:
+                line.product_no_variant_attribute_value_ids = self.matrix_template.valid_product_template_attribute_line_ids[3].product_template_value_ids[0]
+                line.product_id = self.matrix_template.product_variant_id
+            po.save()
+        self.assertEqual(purchase_order.order_line.name, 'matrixFR\nPA4FR: PAV41FR')
