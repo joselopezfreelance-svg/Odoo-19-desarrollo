@@ -405,6 +405,8 @@ class configmanager:
                             help="Disable the ability to obtain or view the list of databases. "
                                  "Also disable access to the database manager and selector, "
                                  "so be sure to set a proper --database parameter first")
+        security.add_option('--protected-db', dest='protected_db', type='comma', metavar="DATABASE,...", my_default=[],
+                            help="Disable the ability to delete protected databases (separated by commas).")
         parser.add_option_group(security)
 
         # Advanced options
