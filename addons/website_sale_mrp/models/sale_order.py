@@ -27,11 +27,12 @@ class SaleOrder(models.Model):
             _, bom_sub_lines = kit_bom.explode(product, quantity=1.0)
             unavailable_component_qties = {}
             qty_per_kit = defaultdict(float)
+            digits = self.env['decimal.precision'].precision_get('Product Unit')
             for bom_line, bom_line_data in bom_sub_lines:
                 if not bom_line.product_id.is_storable:
                     # Relevant only for storable components.
                     continue
-                if float_is_zero(bom_line_data['qty'], precision_rounding=bom_line.product_uom_id.rounding):
+                if float_is_zero(bom_line_data['qty'], precision_digits=digits):
                     # As BoMs allow components with a quantity of 0 (i.e., optional components), we
                     # skip those to avoid a division by zero.
                     continue

@@ -149,6 +149,7 @@ class StockReplenishmentInfo(models.TransientModel):
 
     @api.depends('orderpoint_id', 'based_on', 'percent_factor', 'product_min_qty', 'product_max_qty')
     def _compute_json_replenishment_graph(self):
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
         for replenishment_report in self:
             if not replenishment_report.product_id or not replenishment_report.orderpoint_id.location_id:
                 continue
@@ -183,8 +184,8 @@ class StockReplenishmentInfo(models.TransientModel):
                 'product_min_qty': replenishment_report.product_min_qty,
                 'qty_on_hand': replenishment_report.orderpoint_id.qty_on_hand,
                 'lead_time': lead_time,
-                'daily_demand': float_round(daily_demand, precision_rounding=replenishment_report.product_id.uom_id.rounding),
-                'average_stock': float_round(average_stock, precision_rounding=replenishment_report.product_id.uom_id.rounding),
+                'daily_demand': float_round(daily_demand, precision_digits=digits),
+                'average_stock': float_round(average_stock, precision_digits=digits),
                 'ordering_period': float_round(ordering_period, precision_rounding=1),
                 'x_axis_vals': graph_data["x_axis_vals"],
                 'max_line_vals': graph_data["max_line_vals"],

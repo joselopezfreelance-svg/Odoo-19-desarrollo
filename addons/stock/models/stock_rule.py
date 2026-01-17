@@ -440,8 +440,9 @@ class StockRule(models.Model):
 
     @api.model
     def _skip_procurement(self, procurement):
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
         return procurement.product_id.type != "consu" or float_is_zero(
-            procurement.product_qty, precision_rounding=procurement.product_uom.rounding
+            procurement.product_qty, precision_digits=digits
         )
 
     @api.model

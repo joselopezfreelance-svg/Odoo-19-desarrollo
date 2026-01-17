@@ -258,10 +258,11 @@ class ProductProduct(models.Model):
         """
         if self.env.context.get('skip_qty_available_update', False):
             return
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
         for product in self:
             if (
                 product.type == "consu" and product.is_storable and float_compare(product.qty_available,
-                     0.0, precision_rounding=product.uom_id.rounding) >= 0
+                     0.0, precision_digits=digits) >= 0
             ):
                 warehouse = self.env['stock.warehouse'].search(
                     [('company_id', '=', self.env.company.id)], limit=1
