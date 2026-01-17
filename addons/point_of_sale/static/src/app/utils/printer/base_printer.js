@@ -1,72 +1,58 @@
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
 import { ConnectionLostError } from "@web/core/network/rpc";
-import { htmlToCanvas } from "@point_of_sale/app/services/render_service";
-/**
- * Implements basic printer functions.
- */
+
 export class BasePrinter {
     constructor() {
         this.setup(...arguments);
     }
 
-    setup() {
-        this.receiptQueue = [];
+    setup({ printer, dialog }) {
+        this.dialog = dialog;
+        this.id = printer.id;
+        this.name = printer.name;
+        this.type = printer.type;
+        this.product_categories_ids = printer.product_categories_ids;
+        this.pos_config_ids = printer.pos_config_ids;
+        this.use_lna = printer.use_lna;
     }
 
-    /**
-     * Add the receipt to the queue of receipts to be printed and process it.
-     * We clear the print queue if printing is not successful.
-     * @param {String} receipt: The receipt to be printed, in HTML
-     * @param {String} receiptId: uuid uniquely identifying a receipt to be printed
-     * @returns {{ successful: boolean; message?: { title: string; body?: string }}}
-     */
-    async printReceipt(receipt, receiptId) {
-        if (receipt) {
-            this.receiptQueue.push(receipt);
-        }
-        let image, printResult;
-        while (this.receiptQueue.length > 0) {
-            receipt = this.receiptQueue.shift();
-            image = this.processCanvas(
-                await htmlToCanvas(receipt, { addClass: "pos-receipt-print" })
-            );
-            try {
-                printResult = await this.sendPrintingJob(image, receiptId);
-            } catch (error) {
-                // Error in communicating to the IoT box.
-                this.receiptQueue.length = 0;
-                if (error instanceof ConnectionLostError) {
-                    return this.getOfflineError();
+    async print(image, showDialog = true) {
+        try {
+            const result = await this.sendPrintingJob(image);
+            if (!result || result.result === false) {
+                const data = this.getResultsError(result);
+                if (showDialog) {
+                    this.dialog.add(AlertDialog, data.message);
                 }
-                return this.getActionError();
+
+                return data;
             }
-            // rpc call is okay but printing failed because
-            // IoT box can't find a printer.
-            if (!printResult || printResult.result === false) {
-                this.receiptQueue.length = 0;
-                return this.getResultsError(printResult);
+
+            return {
+                successful: true,
+                warningCode: this.getResultWarningCode(result),
+            };
+        } catch (error) {
+            let data = this.getActionError();
+            if (error instanceof ConnectionLostError) {
+                data = this.getOfflineError();
             }
+
+            if (showDialog) {
+                this.dialog.add(AlertDialog, data.message);
+            }
+
+            return data;
         }
-        return {
-            successful: true,
-            warningCode: this.getResultWarningCode(printResult),
-        };
     }
 
     async sendPrintingJob() {
         throw new Error("Not implemented");
     }
 
-    openCashbox() {
+    async openCashbox() {
         throw new Error("Not implemented");
-    }
-
-    /**
-     * Generate a jpeg image from a canvas
-     * @param {DOMElement} canvas
-     */
-    processCanvas(canvas) {
-        return canvas.toDataURL("image/jpeg").replace("data:image/jpeg;base64,", "");
     }
 
     /**
@@ -78,9 +64,9 @@ export class BasePrinter {
             successful: false,
             canRetry: true,
             message: {
-                title: _t("Connection to IoT Box failed"),
+                title: _t("Connection to the printer failed"),
                 body: _t(
-                    "Please ensure the IoT box is turned on and connected to the network before retrying."
+                    "Please ensure the printer is turned on and connected to the network before retrying."
                 ),
             },
         };
@@ -112,7 +98,7 @@ export class BasePrinter {
             message: {
                 title: _t("Connection to the printer failed"),
                 body: _t(
-                    "Your IoT box cannot find the printer, please ensure it is connected and turned on before retrying."
+                    "Please ensure the printer is turned on and connected to the network before retrying."
                 ),
             },
         };

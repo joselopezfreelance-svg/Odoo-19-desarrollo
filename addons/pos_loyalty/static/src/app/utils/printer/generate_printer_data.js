@@ -1,13 +1,13 @@
 import { patch } from "@web/core/utils/patch";
-import { GeneratePrinterData } from "@point_of_sale/app/utils/generate_printer_data";
+import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 import { _t } from "@web/core/l10n/translation";
 
 /**
  * This class is a JS copy of the class PosOrderReceipt in Python.
  */
 patch(GeneratePrinterData.prototype, {
-    generateData() {
-        const data = super.generateData(...arguments);
+    generateReceiptData() {
+        const data = super.generateReceiptData(...arguments);
         const points = this.order.getLoyaltyPoints();
         data.extra_data.loyalties = [];
 

@@ -436,7 +436,7 @@ export class GloryService extends PaymentInterface {
             }
             case "CHANGE_SHORTAGE":
                 this.setPaymentInfo(paymentResponse, false);
-                await this.pos.printReceipt({ printBillActionTriggered: true });
+                await this.pos.ticketPrinter.printReceipt({ printBillActionTriggered: true });
                 this.showError(_t("There is insufficient cash in the machine to give change."));
                 return false;
             case "OCCUPIED_BY_OTHER":

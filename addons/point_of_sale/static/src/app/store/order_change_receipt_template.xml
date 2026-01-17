@@ -2,7 +2,7 @@
 <templates id="template" xml:space="preserve">
 
     <t t-name="point_of_sale.OrderChangeReceipt">
-        <div class="pos-receipt m-0 p-0 pt-5">
+        <div id="pos-receipt" class="pos-receipt m-0 p-0 pt-5">
             <!-- Receipt Header -->
             <div class="receipt-header text-center">
                 <div class="pos-receipt-title preset-name" t-if="data.preset_name">

@@ -25,7 +25,7 @@ registry.category("web_tour.tours").add("test_receipt_data_pos_loyalty", {
                     const order = posmodel.models["pos.order"].find((o) => o.finalized);
                     await posmodel.postProcessLoyalty(order);
                     const generator = posmodel.getOrderReceiptGenerator(order);
-                    const data = generator.generateData();
+                    const data = generator.generateReceiptData();
                     try {
                         await posmodel.data.call("pos.order", "get_order_frontend_receipt_data", [
                             [order.id],

@@ -918,7 +918,7 @@ patch(PosStore.prototype, {
                 printNoteUpdateData: false,
             };
             this.getOrder().uiState.lastPrints.push(changes);
-            await this.printChanges(this.getOrder(), [changes], false);
+            await this.ticketPrinter.printChanges(this.getOrder(), [changes], false);
         } catch (e) {
             logPosMessage("Store", "printCourseTicket", "Unable to print course", CONSOLE_COLOR, [
                 e,

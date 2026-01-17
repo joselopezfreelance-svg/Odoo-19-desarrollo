@@ -1,24 +1,25 @@
 import { patch } from "@web/core/utils/patch";
-import { PosStore } from "@point_of_sale/app/services/pos_store";
+import { PosTicketPrinterService } from "@point_of_sale/app/services/pos_ticket_printer_service";
+import { IminPrinterAdapter } from "../utils/imin_printer";
 import { logPosMessage } from "@point_of_sale/app/utils/pretty_console_log";
-import { IminPrinterAdapter } from "@pos_imin/app/utils/imin_printer";
 
 const CONSOLE_COLOR = "#28ffeb";
 
-patch(PosStore.prototype, {
-    async afterProcessServerData() {
-        const result = await super.afterProcessServerData(...arguments);
+patch(PosTicketPrinterService.prototype, {
+    setup() {
+        super.setup(...arguments);
+
         if (this.config.other_devices) {
-            // Check if the Imin printer is available; if not, fallback to the existing printer
             this.detectIminPrinter();
         }
-        return result;
     },
+    // FIXME - adapt rest of the code
     async detectIminPrinter() {
         try {
             const iminPrinterAdapter = new IminPrinterAdapter({
                 fallbackPrinter: this.printer.device,
             });
+
             const isAvailable = await iminPrinterAdapter.isAvailable();
             if (isAvailable) {
                 this.iminPrinterAdapter = iminPrinterAdapter; // Store the adapter for later use
@@ -27,7 +28,7 @@ patch(PosStore.prototype, {
             }
         } catch (error) {
             logPosMessage(
-                "Store",
+                "PosTicketPrinterService",
                 "detectIminPrinter",
                 "Unable to detect Imin printer: " + error.message,
                 CONSOLE_COLOR,

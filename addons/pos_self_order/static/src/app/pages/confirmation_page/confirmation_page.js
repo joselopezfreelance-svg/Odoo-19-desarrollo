@@ -4,7 +4,7 @@ import { cookie } from "@web/core/browser/cookie";
 import { useService } from "@web/core/utils/hooks";
 import { rpc } from "@web/core/network/rpc";
 import { PrintingFailurePopup } from "@pos_self_order/app/components/printing_failure_popup/printing_failure_popup";
-import { GeneratePrinterData } from "@point_of_sale/app/utils/generate_printer_data";
+import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 
 export class ConfirmationPage extends Component {
     static template = "pos_self_order.ConfirmationPage";
@@ -13,7 +13,6 @@ export class ConfirmationPage extends Component {
     setup() {
         this.selfOrder = useSelfOrder();
         this.router = useService("router");
-        this.printer = useService("printer");
         this.dialog = useService("dialog");
         this.changeToDisplay = [];
         this.state = useState({

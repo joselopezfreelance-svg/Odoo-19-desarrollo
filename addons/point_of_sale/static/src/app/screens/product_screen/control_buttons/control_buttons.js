@@ -35,7 +35,7 @@ export class ControlButtons extends Component {
     }
     async clickPrintBill() {
         // Need to await to have the result in case of automatic skip screen.
-        await this.pos.printReceipt({
+        await this.pos.ticketPrinter.printReceipt({
             printBillActionTriggered: true,
         });
     }
