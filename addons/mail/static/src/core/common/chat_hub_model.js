@@ -15,7 +15,17 @@ const CHAT_HUB_COMPACT_LS = "mail.user_setting.chathub_compact";
 
 export class ChatHub extends Record {
     BUBBLE = 56; // same value as $o-mail-ChatHub-bubblesWidth
-    BUBBLE_START = 15; // same value as $o-mail-ChatHub-bubblesStart
+    recomputeBubbleStart = 0;
+    BUBBLE_START = fields.Attr(15, {
+        /** @this {import("models").Chathub} */
+        compute() {
+            void this.recomputeBubbleStart;
+            return this.computeBubbleStart();
+        },
+    });
+    computeBubbleStart() {
+        return 15; // same value as $o-mail-ChatHub-bubblesStart
+    }
     BUBBLE_LIMIT = 7;
     BUBBLE_OUTER = 10; // same value as $o-mail-ChatHub-bubblesMargin
     WINDOW_GAP = 10; // for a single end, multiply by 2 for left and right together.
