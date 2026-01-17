@@ -1,5 +1,5 @@
 import { patch } from "@web/core/utils/patch";
-import { GeneratePrinterData } from "@point_of_sale/app/utils/generate_printer_data";
+import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 
 /**
  * This class is a JS copy of the class PosOrderReceipt in Python.

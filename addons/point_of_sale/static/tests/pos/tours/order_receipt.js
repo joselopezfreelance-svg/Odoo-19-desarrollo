@@ -34,7 +34,7 @@ registry.category("web_tour.tours").add("test_receipt_data", {
                         throw new Error("Receipt footer not found in generated HTML");
                     }
 
-                    const data = generator.generateData();
+                    const data = generator.generateReceiptData();
                     try {
                         await posmodel.data.call("pos.order", "get_order_frontend_receipt_data", [
                             [order.id],

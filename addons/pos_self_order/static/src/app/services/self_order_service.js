@@ -23,7 +23,7 @@ import {
 } from "@point_of_sale/app/models/utils/order_change";
 import { EpsonPrinter } from "@point_of_sale/app/utils/printer/epson_printer";
 import { initLNA } from "@point_of_sale/app/utils/init_lna";
-import { GeneratePrinterData } from "@point_of_sale/app/utils/generate_printer_data";
+import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 
 export class SelfOrder extends Reactive {
     constructor(...args) {
