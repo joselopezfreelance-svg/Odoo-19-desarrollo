@@ -309,7 +309,9 @@ class Environment(Mapping[str, "BaseModel"]):
     def lang(self) -> str | None:
         """Return the current language code."""
         lang = self.context.get('lang')
-        if lang and lang != 'en_US' and not self['res.lang']._lang_get(lang):
+        # en_US is a privileged language, so we don't need to check it
+        # _dummy_lang is a dummy language which always triggers cachemiss unless the cache value is StoredTranslations or None
+        if lang and lang != 'en_US' and lang != '_dummy_lang' and not self['res.lang']._lang_get(lang):
             # cannot translate here because we do not have a valid language
             raise UserError(f'Invalid language code: {lang}')  # pylint: disable=missing-gettext
         return lang or None
