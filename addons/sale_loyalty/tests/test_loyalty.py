@@ -1233,3 +1233,45 @@ class TestLoyalty(TestSaleCouponCommon):
         loyalty_card.action_archive()
         claimable_rewards = sale_order._get_claimable_rewards()
         self.assertFalse(claimable_rewards.get(loyalty_card))
+
+    def test_sol_free_product_price_unit(self):
+        loyalty_program = self.env['loyalty.program'].create({
+            'name': 'Loyalty Program',
+            'program_type': 'promotion',
+            'trigger': 'auto',
+            'applies_on': 'both',
+            'rule_ids': [
+                Command.create({
+                    'reward_point_mode': 'unit',
+                    'reward_point_amount': 1,
+                    'product_ids': [self.product_a.id],
+                }),
+            ],
+            'reward_ids': [
+                Command.create({
+                    'reward_type': 'product',
+                    'reward_product_id': self.product_B.id,
+                    'reward_product_qty': 1,
+                    'required_points': 1,
+                }),
+            ],
+        })
+        self.product_B.write({'lst_price': 5.0})
+        sale_order = self.empty_order
+        sale_order.write({
+            'order_line': [
+                Command.create({
+                    'product_id': self.product_a.id,
+                    'product_uom_qty': 1,
+                }),
+            ],
+        })
+        sale_order._update_programs_and_rewards()
+        self._claim_reward(sale_order, loyalty_program)
+        reward_line = sale_order.order_line.filtered('reward_id')
+        self.assertEqual(reward_line.price_total, 0)
+        self.assertEqual(reward_line.price_unit, 5.0)
+        sale_order._update_programs_and_rewards()
+        self._claim_reward(sale_order, loyalty_program)
+        self.assertEqual(reward_line.price_total, 0)
+        self.assertEqual(reward_line.price_unit, 5.0)
